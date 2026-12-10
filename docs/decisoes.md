@@ -154,6 +154,58 @@ O escalonamento diz ao financeiro o que aconteceu e de onde veio o problema: que
 
 **A conferir:** nenhum pedido do treino cai num desses pagamentos dos XML, e os motivos de `escalar` do treino não incluem "dado inconsistente". Quando os leitores estiverem prontos, contar quantos pedidos dos 8 mil caem neles. Se forem muitos, rever.
 
+## D16. Testes com o executor do próprio Node; TypeScript sem etapa de build
+
+- **Executor:** `node:test` e `node:assert`, que vêm com o Node 24. Nenhuma dependência para rodar os testes.
+- **TypeScript:** o Node 24 roda `.ts` direto, apagando os tipos. Ele não confere os tipos, então `npm test` roda `tsc --noEmit` antes dos testes: o teste só roda se os tipos baterem.
+- **Versões fixas:** `typescript` 6.0.3 (a última estável da linha 6) e `@types/node` 24, a mesma versão do Node que roda o projeto. Com o `package-lock.json`, a instalação é sempre a mesma.
+- **Só duas dependências, ambas de desenvolvimento.** O `npm install` traz 3 pacotes ao todo.
+- **`tsconfig` estrito:** `strict` e `noUncheckedIndexedAccess` obrigam a tratar o campo que pode faltar (`campos[3]` de uma linha cortada); `erasableSyntaxOnly` impede `enum` e `namespace`, que o Node não sabe apagar.
+- **Casos em tabela:** o `node:test` não tem `test.each`. Os casos de cada função ficam num array percorrido por um `for`, e cada caso aprovado vira uma linha.
+
+**Por quê:** os testes são um entregável e precisam rodar do zero em qualquer máquina com Node 24, sem configuração. Menos pacotes num repositório público é menos coisa para auditar.
+
+**Descartado:**
+- Vitest: traz o Vite e dezenas de pacotes indiretos, sem ganho para testar funções puras.
+- Jest com ts-jest: exige configuração extra para ESM e TypeScript.
+- tsx e ts-node: o Node 24 já roda TypeScript.
+- TypeScript 7: é o compilador novo, reescrito em Go. Preferi a linha estável 6 para não arriscar a instalação no prazo.
+- ESLint e Prettier: o `tsc` estrito pega o que importa; a formatação não muda o acerto.
+
+## D17. Normalização: uma forma para cada campo; na dúvida, `null`
+
+Cada campo vira uma forma só, a mesma no comprovante, no pedido e no cadastro (D11, passo 1). Uma função por campo, com os casos aprovados e os defeitos achados em 10/12 (`qualidade-dados.md`).
+
+| Campo | Forma | Por quê |
+|---|---|---|
+| Valor | centavos inteiros | `2289.30 * 100` dá `228930.00000000003`; inteiros comparam exato. A conta é feita no texto. |
+| Data | texto `aaaa-mm-dd` | o `Date` tem fuso; o texto ordena certo e não muda com o fuso. |
+| CNPJ | texto com 14 dígitos | é identificador, não quantidade. |
+| Protocolo | `PAG` + 10 dígitos | é a chave que agrupa as vias. |
+| Centro de custo | `CC-XXX-99` | o formato do cadastro. |
+| Nome | minúsculas, sem acento e sem ponto, com `&` | o mesmo nome escrito de jeitos diferentes fica igual. |
+
+**`null` quer dizer "não dá para ler" e nunca é um palpite.** O leitor registra o defeito com o texto original.
+
+**Decididas por mim em 10/12, pelos princípios do `CLAUDE.md`:**
+- **Janela de anos como parâmetro, em todos os formatos.** Os anos 2016, 2027 e 2062 aparecem em dd/mm/aa, dd/mm/aaaa, aaaa-mm-dd e dd-mmm-aaaa. A regra "ano diferente de 26 vira null" vale para todos, com a janela `{ primeiro, ultimo }` passada por quem chama. Escrever 2026 dentro da função decoraria a base.
+- **Valor negativo vira `null` em todo formato**, como na largura fixa. Há 155 negativos nos XML.
+- **Protocolo malformado vira `null`.** Um centro de custo na coluna do protocolo (`CC-RH-03`) viraria a chave `CCRH03` e juntaria pagamentos diferentes no mesmo grupo (D11), o que pode levar a enviar o arquivo errado.
+- **CNPJ: só a pontuação e os espaços saem.** Com 13 dígitos ou a letra O no lugar do zero, vira `null`. Um CNPJ lido errado pode apontar outro fornecedor e outro centro de custo padrão.
+- **Largura fixa: só 13 dígitos.** Espaços no lugar dos zeros não aparecem na base e fogem do layout: `null`.
+- **Nome: o `&` fica**, com um espaço de cada lado. Cadastro, comprovantes e pedidos escrevem "&"; em nenhum pedido aparece "e" no lugar dele. Os pontos saem (`S.A.` vira `sa`); o hífen vira espaço.
+- **Campo ausente (`undefined`) é aceito por todas as funções** e vira `null`: uma linha cortada não pode derrubar a leitura.
+- **Conversões de um layout só ficam na infra, junto do leitor** (`dataDeSerialExcel`, `centavosDeLarguraFixa`), e as que valem para todos ficam no domínio (D13).
+
+**Decididas por você em 10/12:** `"5.956"` é milhar; centro de custo fora do padrão volta como veio, para escalar (na dúvida, inexistente, nunca ausente); um dígito ganha o zero (`CC-MKT-1` vira `CC-MKT-01`); o sufixo da empresa fica para a busca. O cadastro confirma o último ponto: "Alvorada Consultoria EPP", "Ltda" e "S.A." são três fornecedores, com centros de custo padrão diferentes.
+
+**Conferido na base:** depois da normalização, os 1.805 nomes do cadastro continuam distintos, e todos os `null` dos XML caem nos defeitos listados no `qualidade-dados.md`.
+
+**Descartado:**
+- Converter a letra O em zero no CNPJ: seria um palpite num campo que decide o fornecedor (pergunta em aberto).
+- Tratar um código fora do padrão como ausente: daria o centro de custo padrão do fornecedor e poderia enviar o comprovante para a área errada.
+- Uma função de data com o ano 2026 fixo no código.
+
 ## Fora de escopo
 
 Tela de pedidos e envio real por Slack ou e-mail. Ficam como proposta para produção (ver D8).

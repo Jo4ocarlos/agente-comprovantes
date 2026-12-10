@@ -42,3 +42,21 @@ Ferramentas usadas, principais pedidos e o que aceitei ou rejeitei.
 **Conferido nos dados, não aceito por confiança:** os formatos de data foram contados nos 8 mil pedidos, sem nenhum mês/dia americano (D12); o centro de custo foi contado nos XML (294 ausentes, 271 fora do padrão, 272 inexistentes), o que levou à D15. Leitura à mão só em amostras; contagem por script em tudo.
 
 **Dados que passaram pela IA:** para explorar a base, o Claude Code leu amostras de comprovantes com a conta bancária completa. Os dados são fictícios, e a regra da D4 vale para o agente. Com dados reais, a exploração usaria um modelo aprovado pela empresa ou os campos já mascarados.
+
+## 10/12/2026 (tarde): projeto, testes e normalização
+
+**O que pedi:** o plano do projeto Node com TypeScript e a lista de casos da normalização, para aprovar antes de qualquer arquivo. Depois de aprovar, pedi o projeto, a D16, os testes e as funções, nessa ordem.
+
+**Aceitei:** o executor de testes do próprio Node, sem Vitest (D16); a estrutura em três partes; as conversões de um layout só ficando na infra; a lista de casos, com os acréscimos abaixo.
+
+**Corrigi ou rejeitei:**
+- A IA propôs o TypeScript 7 (o compilador novo). Pedi a versão estável: ficou a 6.0.3.
+- Acrescentei casos que a IA não tinha: data dd/mm/aa, a função `normalizarCnpj`, valor em branco e negativo na largura fixa, `CCRH01` e `CC-MKT-1`, e o `&` nos nomes.
+- Decidi os pontos em aberto: `"5.956"` é milhar; código de centro de custo fora do padrão volta como veio, para escalar; o sufixo da empresa fica para a busca.
+- Os testes do `normalizarValor` eu mesmo escrevo; a IA deixou só a lista de casos no arquivo.
+
+**Conferido nos dados, nos dois sentidos:** eu conferi na base as perguntas da IA (meses em português, datas com barra, largura fixa, centro de custo), e a IA reconferiu por script. Confirmou tudo e achou três diferenças: as minhas contagens de data eram só do XML v1; na largura fixa achou 118 valores em branco, não 175; e o `CC-MKT-1` não aparece na base. Achou também defeitos novos (anos 2016, 2027 e 2062 em todos os formatos, CNPJ com a letra O, protocolo colado com a data), que estão no `qualidade-dados.md`.
+
+**Decisões que a IA tomou sozinha, pela regra do `CLAUDE.md`, e que eu revisei:** estão na D17 (janela de anos como parâmetro, negativo vira `null`, protocolo e CNPJ estritos, `&` mantido).
+
+**Dados que passaram pela IA:** os scripts de conferência mostraram só as formas dos campos (dígitos trocados por 9), contagens e campos sem conta bancária (data, valor, CNPJ fictício, nome, centro de custo, protocolo). Nenhuma conta bancária completa apareceu na saída.
