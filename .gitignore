@@ -9,13 +9,6 @@ base_candidato/
 .env.*
 !.env.example
 
-# Python
-__pycache__/
-*.pyc
-.venv/
-venv/
-.pytest_cache/
-
 # Node
 node_modules/
 
