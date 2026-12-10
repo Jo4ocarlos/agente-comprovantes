@@ -13,7 +13,7 @@ Ferramentas usadas, principais pedidos e o que aceitei ou rejeitei.
 
 **Minhas hipóteses e o que mudou depois da discussão:**
 
-| Minha ideia inicial | O que ficou | Por quê |
+| Ideia inicial | Decisão | Motivo |
 |---|---|---|
 | O agente nunca envia; o financeiro sempre decide | O agente decide; em produção, um humano aprova os `enviar` no começo | A avaliação é sobre as decisões do agente, e aprovar tudo à mão não economiza horas |
 | Pedir o cargo do solicitante quando faltar | A área vem do cadastro e da identidade do canal | Perguntar à pessoa permitiria que ela mentisse para ganhar acesso |
