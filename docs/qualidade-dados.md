@@ -53,6 +53,10 @@ Primeiros defeitos, vistos numa amostra. Falta comparar todos os arquivos com o 
 | Valor em centavos com zeros à esquerda na largura fixa | `0000000592666` | ler como centavos |
 | Via escrita de jeitos diferentes | `1` no fim da linha de largura fixa, `2ª via` no Excel | normalizar para número |
 | Protocolo com e sem hífen | `PAG2026009387`, `PAG-2026-009387` | comparar sem hífen |
+| Centro de custo ausente | 147 pagamentos sem a tag e 147 com a tag vazia, nos XML | centro de custo padrão do fornecedor (regra 2) |
+| Centro de custo fora do padrão | `CCMKT01`, `MKT-03` (271 nos XML) | normalizar para `CC-MKT-01` |
+| Centro de custo inexistente | `CC-FAC-99`, `CC-PRD-98` (272 nos XML) | escalar (D15) |
+| Pagamento sem protocolo | 175 nos XML, como um PIX da Trilha Gráfica EPP em `export_banco_003.xml` | a decidir |
 | Mesmo pagamento em vários arquivos | via 1 em `CNAB_2001.txt`, 2ª via em `conciliacao_02.xlsx` | agrupar pelo protocolo (D11) |
 
 ## Cadastros

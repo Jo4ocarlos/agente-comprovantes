@@ -84,7 +84,8 @@ As fontes divergem. A página do case pede `Id_pedido`, `Protocolo` e `Arquivo` 
 A IA só extrai os pedidos que a regra não cobre e redige respostas. Não precisa de modelo caro.
 
 - **Principal:** DeepSeek, modelo intermediário, pelo custo.
-- **Reserva:** um modelo com camada gratuita, se o principal falhar ou passar do teto de gasto.
+- **Reserva:** Groq, na camada gratuita, se o principal falhar ou passar do teto de gasto. Já uso no portfólio.
+- **Teste de carga antes da execução final:** rodar o volume real de chamadas no reserva e conferir se ele aguenta sem travar nem estourar o limite. Se não aguentar, o último degrau assume.
 - **Último degrau:** o código preenche um texto-modelo de resposta (nome, fornecedor, data, valor), sem chamar a IA.
 - A chamada ao modelo fica num lugar só do código: trocar de provedor é mudar uma configuração.
 - Cada resposta da IA fica em cache por pedido; rodar de novo não paga de novo.
@@ -131,13 +132,34 @@ Cada layout de comprovante (XML v1 e v2, TXT com `;`, TXT com `|`, TXT de largur
 
 **Descartado:** um leitor único cheio de condições por formato. Cada defeito novo mexeria no código de todos.
 
+## D14. Treino separado em 150 para desenvolver e 50 para medir
+
+Os 200 pedidos do treino são divididos por tipo de motivo: cada motivo tem 3/4 dos casos no desenvolvimento e 1/4 na medição. Os 150 servem para ajustar as regras quantas vezes for preciso. Os 50 só são usados no fim, uma ou duas vezes, e o acerto neles é a estimativa da nota nos 7.800.
+
+**Por quê:** o acerto nos casos usados para ajustar as regras é otimista. Os 50 nunca vistos se comportam como os pedidos da avaliação. Mais casos no desenvolvimento mostram mais situações, e os motivos raros (5 de folha para área não autorizada, 8 de folha enviada) precisam aparecer dos dois lados.
+
+**Descartado:** 100/100, que daria uma medição mais firme mas deixaria poucos casos raros para construir; e medir nos mesmos casos usados para ajustar.
+
+## D15. Centro de custo: ausente usa o padrão; inexistente escala
+
+- **Ausente** (sem a tag ou vazio): usa o centro de custo padrão do fornecedor, como manda a regra 2.
+- **Escrito de outro jeito** (`CCMKT01`, `MKT-03`): normaliza para `CC-MKT-01` e segue.
+- **Inexistente no cadastro** (`CC-FAC-99`): `escalar`. A política não cobre esse caso, e sem um centro de custo válido não há como saber de quem é o pagamento.
+
+O escalonamento diz ao financeiro o que aconteceu e de onde veio o problema: quem pediu e de qual área, o que pediu, o pagamento encontrado (protocolo, fornecedor, data, valor, arquivo) e o código que não existe no cadastro. A conta vai mascarada, como em qualquer resposta (regra 4). O motivo separa **dado com defeito** (código inexistente) de **falha do agente** (D10), para o financeiro saber se corrige o cadastro ou o sistema. O solicitante recebe só o aviso de que o pedido foi encaminhado, sem o comprovante.
+
+**Por quê:** entre incomodar o financeiro e enviar a quem não pode, incomodar custa menos.
+
+**Descartado:** tratar o código inexistente como ausente e usar o padrão do fornecedor. O código escrito pode estar certo e o cadastro desatualizado; o padrão do fornecedor seria um palpite.
+
+**A conferir:** nenhum pedido do treino cai num desses pagamentos dos XML, e os motivos de `escalar` do treino não incluem "dado inconsistente". Quando os leitores estiverem prontos, contar quantos pedidos dos 8 mil caem neles. Se forem muitos, rever.
+
 ## Fora de escopo
 
 Tela de pedidos e envio real por Slack ou e-mail. Ficam como proposta para produção (ver D8).
 
 ## Em aberto
 
-- Qual modelo gratuito fica de reserva e qual o teto de gasto do principal.
-- **Centro de custo ausente no comprovante:** usar o centro de custo padrão do fornecedor (regra 2). Falta contar quantos registros vêm sem ele.
-- **Separação do treino:** 150/50 ou 100/100, sempre dividindo por tipo de motivo; a parte de teste só é usada no fim.
+- Teto de gasto do modelo principal.
+- **Pagamentos sem protocolo:** 175 pagamentos dos XML não trazem protocolo. Sem ele, não dá para agrupar as vias (D11): decidir como identificá-los.
 
