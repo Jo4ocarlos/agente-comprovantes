@@ -50,12 +50,17 @@ Se faltar dado depois da extração, o código decide `pedir_informacao` (regra 
 - Em produção, no começo, um humano aprova os `enviar`. Conforme o acerto for comprovado, os casos de baixo risco passam a sair sozinhos.
 - "Urgente" no pedido não muda nenhuma regra.
 
+## D7. Node com TypeScript
+
+O mesmo ecossistema serve para a solução de agora (processar os pedidos em lote) e para a evolução em produção: uma tela com formulário, webhooks do Slack e a escuta da caixa de e-mail. É também a linguagem que eu conheço, então consigo explicar e manter cada parte. O TypeScript faz o compilador apontar campos errados ou faltando nos registros, que vêm de seis formatos diferentes.
+
+**Descartado:** Python. Tem ótimas bibliotecas para planilhas, mas eu teria que aprender a linguagem durante o prazo, e a evolução para tela e webhooks continuaria em outra linguagem.
+
 ## Fora de escopo
 
 Tela de pedidos e envio real por Slack, WhatsApp ou e-mail. Ficam como proposta para produção.
 
 ## Em aberto
 
-- Linguagem (Python ou Node).
 - Modelo de IA para as exceções e o rascunho.
 - Tolerância para valores aproximados ("uns R$ 15,4 mil") e para nomes com erro de digitação.
