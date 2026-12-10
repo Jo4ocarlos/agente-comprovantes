@@ -1,0 +1,26 @@
+# Base do case: nunca vai para o repositório (dados e gabarito de treino)
+dados/*
+!dados/.gitkeep
+*.zip
+base_candidato/
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+
+# Sistema e editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
