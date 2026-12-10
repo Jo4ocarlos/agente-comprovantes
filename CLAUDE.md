@@ -54,7 +54,10 @@ README; organização de pastas; decisões de arquitetura; testes automatizados 
 ### Modo de trabalho
 - Antes de código novo ou mudança de estrutura, apresente um plano curto: arquivos afetados, fluxo dos dados, riscos e o que fica fora. Espere a minha aprovação.
 - Passos pequenos e verificáveis. Não misture refatoração com correção ou funcionalidade nova no mesmo passo.
-- Diante de uma dúvida de regra, consulte `docs/decisoes.md` primeiro. Se não estiver lá, pergunte; não assuma regra de negócio.
+- Diante de uma dúvida, consulte `docs/decisoes.md` primeiro. Se não estiver lá:
+  - **Decida sozinho, registre e me avise no resumo do passo:** escolhas técnicas e reversíveis (nomes, estrutura interna, formato de teste) e casos de borda em que a escolha segura é clara pelos princípios: na dúvida, `null`; na dúvida, escalar; nunca um palpite.
+  - **Pergunte antes:** o que pode levar a um `enviar` ou mudar a permissão, dependência nova ou mudança de estrutura, e quando a escolha segura não é óbvia.
+  - As perguntas vêm juntas, no fim do passo, cada uma com a sua recomendação. Não interrompa o trabalho para perguntar.
 - O simples primeiro: sem banco, fila, servidor ou framework que o problema não pede. É um processamento em lote: lê arquivos, decide e grava um CSV.
 
 ### Arquitetura em três partes
