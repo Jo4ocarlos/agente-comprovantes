@@ -2,24 +2,29 @@
 
 Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
 
-## Onde parei (09/12/2026)
+## Onde parei (10/12/2026)
 
-- Li o case e uma amostra dos pedidos dos três canais (CSV, Slack e e-mail).
-- Defini a divisão entre código e IA (ver `decisoes.md`).
-- Estrutura do repositório criada. Ainda não há código.
+- Decisões de arquitetura praticamente fechadas: D1 a D15 em `decisoes.md`.
+- Linguagem: Node com TypeScript (D7). Modelos: DeepSeek e Groq de reserva, com texto-modelo no fim (D10).
+- Regra central da busca: normalizar, agrupar as vias pelo protocolo, filtrar e contar os pagamentos que sobram (D11).
+- Treino separado em 150 para desenvolver e 50 para medir, por tipo de motivo (D14).
+- Base explorada em amostras: cadastros, um caso de cada motivo e os primeiros defeitos dos comprovantes (`qualidade-dados.md`).
+- Ainda não há código.
 
 ## Próximos passos
 
-1. Olhar o resto da base: cadastros (solicitantes, centros de custo, fornecedores), 10 linhas do gabarito de treino e um comprovante de cada formato, comparado com o dicionário de layouts.
-2. Decidir a linguagem (Python ou Node) e o modelo de IA para as exceções.
-3. Leitores dos três canais de pedidos e dos três formatos de comprovante, com testes.
-4. Extração por regra dos modelos de frase conhecidos; medir quanto cobre.
-5. Regras da política e decisão; medir contra os 200 do gabarito.
-6. IA para as exceções e para o rascunho da resposta.
-7. Gerar `predicoes.csv`, completar os documentos e o README.
-8. Conferir o repositório (sem base, sem chaves) e torná-lo público antes do prazo.
+1. Projeto Node com TypeScript e o executor de testes.
+2. Funções de normalização, com testes: valor (`R$ 5.956,42`, `5926.66`, centavos com zeros), data (número do Excel, `07-jan-2026`, aaaa-mm-dd), protocolo com e sem hífen, centro de custo (`CCMKT01`), nome sem acento.
+3. Um leitor por layout, todos com a mesma saída (D13): XML v1 e v2, TXT com `;`, TXT com `|`, TXT de largura fixa e Excel com linhas de título. Conferir com `dicionario_layouts.md`.
+4. Com os leitores prontos, contar em toda a base: centro de custo ausente e inexistente nos TXT e Excel, pagamentos sem protocolo e quantos pedidos caem neles.
+5. Leitores dos pedidos (CSV, Slack, e-mail) e extração por regra; medir a cobertura nos 8 mil (D2).
+6. Busca e decisão (D11, D15); separar o treino (D14) e calibrar a tolerância nos 150.
+7. IA nas exceções e no rascunho; teste de carga no Groq (D10).
+8. Medir nos 50, gerar `predicoes.csv`, completar README, `custo.md` e documentos.
+9. Conferir o repositório (sem base, sem chaves) e torná-lo público antes do prazo.
 
 ## Em aberto
 
-- Pedido com data sem ano ("21/04"): qual ano assumir?
+- Pagamentos sem protocolo (175 nos XML): como identificar e agrupar.
+- Teto de gasto do modelo principal.
 - A coluna `area` do CSV e a assinatura do e-mail batem com o cadastro de solicitantes?
