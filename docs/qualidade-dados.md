@@ -34,7 +34,7 @@ Tratamento previsto: a área sempre vem do cadastro de solicitantes (ver `deciso
 | Defeito | Exemplo | Tratamento previsto |
 |---|---|---|
 | Data em vários formatos | "16/10", "1 de janeiro", "2026-01-01" | normalizar para ano-mês-dia |
-| Data sem ano | "21/04" | a decidir |
+| Data sem ano | "21/04" (1.546 pedidos) | filtro de dia e mês (D12) |
 | Data relativa | "ontem" | calcular a partir da data do pedido |
 | Valor em vários formatos | "27.907,02", "R$ 2.289,30" | normalizar para número |
 | Valor aproximado | "uns R$ 15,4 mil", "cerca de R$ 8,3 mil" | buscar com tolerância |
@@ -43,7 +43,17 @@ Tratamento previsto: a área sempre vem do cadastro de solicitantes (ver `deciso
 
 ## Comprovantes
 
-_A preencher: comparar XML, TXT e Excel com o dicionário de layouts._
+Primeiros defeitos, vistos numa amostra. Falta comparar todos os arquivos com o dicionário de layouts.
+
+| Defeito | Exemplo | Tratamento previsto |
+|---|---|---|
+| Linhas de título antes do cabeçalho no Excel | "Relatório de pagamentos - janeiro/2026", "Gerado pela Tesouraria" | procurar a linha do cabeçalho pelos nomes das colunas |
+| Data do Excel como número de série | `46042` = 20/01/2026 | converter a partir da data base do Excel |
+| Valor em formatos diferentes no mesmo arquivo | `5926.66` e `R$ 5.956,42` | normalizar para centavos |
+| Valor em centavos com zeros à esquerda na largura fixa | `0000000592666` | ler como centavos |
+| Via escrita de jeitos diferentes | `1` no fim da linha de largura fixa, `2ª via` no Excel | normalizar para número |
+| Protocolo com e sem hífen | `PAG2026009387`, `PAG-2026-009387` | comparar sem hífen |
+| Mesmo pagamento em vários arquivos | via 1 em `CNAB_2001.txt`, 2ª via em `conciliacao_02.xlsx` | agrupar pelo protocolo (D11) |
 
 ## Cadastros
 

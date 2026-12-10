@@ -98,6 +98,39 @@ A IA só extrai os pedidos que a regra não cobre e redige respostas. Não preci
 
 **Em produção:** o modelo seria um dos aprovados pela empresa. Com dados reais, o provedor precisa passar pela governança de IA; aqui os dados são fictícios.
 
+## D11. Uma regra decide a busca: normalizar, filtrar e contar
+
+1. **Normalizar** comprovantes e pedido para o mesmo formato: protocolo sem hífen, nome sem acento e em minúsculas, valor em centavos, data em ano-mês-dia.
+2. **Agrupar as vias pelo protocolo.** O mesmo protocolo é um pagamento só (regra 3); o `arquivo` informado é o da via mais recente.
+3. **Filtrar** os pagamentos que cabem no pedido. Cada informação do pedido vira um filtro, com a sua tolerância: o nome aceita erro de digitação, o valor aproximado vira uma faixa e a data aceita dia e mês sem ano ou só o mês.
+4. **Contar os pagamentos que sobraram:** nenhum, `escalar`; exatamente um, conferir a permissão e `enviar`; mais de um, `pedir_informacao`.
+
+Vias, erro de grafia, valor aproximado, data sem ano e pedido só com o fornecedor viram casos da mesma regra, sem um `if` para cada um. Um caso novo vira um filtro novo.
+
+**Por quê:** é o que um analista faz à mão, e garante a regra 5. O agente só envia quando sobra exatamente um pagamento.
+
+**Descartado:** escolher o pagamento "mais parecido" com o pedido. Ele sempre existe, mesmo quando o pagamento pedido não existe: o agente mandaria um comprovante errado em vez de escalar.
+
+**A calibrar no treino:** quantas letras de diferença o nome aceita e qual a faixa do valor aproximado. Os 12 casos de grafia do treino precisam sobrar com um pagamento só, e os 20 sem comprovante precisam sobrar com nenhum.
+
+## D12. Datas: dia/mês e o ano pelos próprios dados
+
+Contagem nos 8 mil pedidos: 1.546 datas dia/mês sem ano, 551 em ano-mês-dia, 475 por extenso ("13 de maio"), 1.618 só com o mês e 100 relativas ("ontem"). Nenhuma no formato americano mês/dia: em nenhuma data o segundo número passa de 12.
+
+- Datas com barra são lidas como dia/mês.
+- Sem ano, a data vira um filtro de dia e mês, só antes da data do pedido. Se sobrar um pagamento, envia; se sobrar o mesmo dia em dois anos, pede informação (D11).
+- Datas relativas são calculadas a partir da data do pedido, de cada canal (D1).
+
+**Descartado:** assumir sempre o ano do pedido. Erraria em silêncio nos pagamentos do ano anterior. Também descartado tratar o formato americano: não aparece na base.
+
+## D13. Um leitor por layout, todos com a mesma saída
+
+Cada layout de comprovante (XML v1 e v2, TXT com `;`, TXT com `|`, TXT de largura fixa e Excel) tem o seu leitor, e todos devolvem o mesmo registro: protocolo, fornecedor, CNPJ, data, valor, centro de custo, via e arquivo. A escolha do leitor acontece num lugar só; depois dele, nenhuma parte do código sabe de que formato veio o registro. As conversões (valor, data do Excel, protocolo) são funções pequenas, cada uma com teste.
+
+**Por quê:** os defeitos de cada formato ficam isolados no seu leitor, e um layout novo é um leitor novo, sem mexer na busca.
+
+**Descartado:** um leitor único cheio de condições por formato. Cada defeito novo mexeria no código de todos.
+
 ## Fora de escopo
 
 Tela de pedidos e envio real por Slack ou e-mail. Ficam como proposta para produção (ver D8).
@@ -105,8 +138,6 @@ Tela de pedidos e envio real por Slack ou e-mail. Ficam como proposta para produ
 ## Em aberto
 
 - Qual modelo gratuito fica de reserva e qual o teto de gasto do principal.
-- **Vias e cópias:** quando o mesmo protocolo aparece em mais de um arquivo, qual `arquivo` informar (conferir no treino).
-- **Centro de custo ausente no comprovante:** usar o centro de custo padrão do fornecedor (regra 2).
-- **Limite da tolerância:** erro de grafia e valor aproximado no pedido são aceitos quando levam a um único pagamento; escolher o pagamento "mais parecido" quando nenhum bate é proibido (regra 5).
+- **Centro de custo ausente no comprovante:** usar o centro de custo padrão do fornecedor (regra 2). Falta contar quantos registros vêm sem ele.
 - **Separação do treino:** 150/50 ou 100/100, sempre dividindo por tipo de motivo; a parte de teste só é usada no fim.
-- Data sem ano ("21/04"): qual ano assumir.
+
