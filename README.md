@@ -8,7 +8,14 @@ Todos os dados usados são fictícios.
 
 ## Como rodar do zero
 
-_A preencher: requisitos, instalação e comandos._
+Requisito: Node.js 24 ou mais novo. Não há etapa de build: o Node roda o TypeScript direto.
+
+```
+npm install
+npm test
+```
+
+`npm test` confere os tipos (`tsc --noEmit`) e roda os testes com o executor do próprio Node. Os testes usam dados sintéticos escritos à mão e não precisam da base.
 
 A base de dados não está neste repositório. Coloque o conteúdo de `base_candidato.zip` em `dados/` antes de rodar.
 
