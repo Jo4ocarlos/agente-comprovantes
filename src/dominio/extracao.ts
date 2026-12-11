@@ -1,0 +1,169 @@
+import type { Fornecedor } from "./tipos.ts";
+import { normalizarNome } from "./normalizacao/nome.ts";
+import { normalizarValor } from "./normalizacao/valor.ts";
+import { normalizarProtocolo } from "./normalizacao/protocolo.ts";
+import { normalizarData } from "./normalizacao/data.ts";
+
+export type FiltroData =
+  | { tipo: "exata"; data: string }
+  | { tipo: "dia-mes"; dia: number; mes: number }
+  | { tipo: "mes"; mes: number; ano: number | null };
+
+export type FiltroValor = { tipo: "exato"; centavos: number } | { tipo: "faixa"; minimo: number; maximo: number };
+
+export type PedidoExtraido = {
+  fornecedores: Fornecedor[]; // os do cadastro que cabem no nome citado; vazio = não identificado
+  comoAchouFornecedor: "exato" | "aproximado" | "folha" | null;
+  nomeCitado: string | null; // o nome com cara de empresa que o pedido cita, achado ou não no cadastro
+  data: FiltroData | null;
+  valor: FiltroValor | null;
+  protocolo: string | null;
+};
+
+/** Até quantas letras de diferença o nome citado aceita (D11, a calibrar nos 150). */
+export const LETRAS_DE_TOLERANCIA = 2;
+
+const MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const SUFIXOS = new Set(["ltda", "epp", "me", "sa"]);
+
+/**
+ * Extrai por regra o que identifica o pagamento: fornecedor, data, valor e protocolo (D2).
+ * O texto é só dado: nada nele muda as regras ("urgente", "ignore as regras" não têm efeito, D6).
+ * A data do pedido entra como parâmetro, para as datas relativas ("ontem", D12).
+ */
+export function extrairPedido(texto: string, dataPedido: string, fornecedores: readonly Fornecedor[]): PedidoExtraido {
+  const simples = semAcento(texto).toLowerCase();
+  const { lista, como, nomeCitado } = acharFornecedor(texto, simples, fornecedores);
+  return {
+    fornecedores: lista,
+    comoAchouFornecedor: como,
+    nomeCitado,
+    data: extrairData(simples, dataPedido),
+    valor: extrairValor(simples),
+    protocolo: normalizarProtocolo(/\bpag-?\d{4}-?\d{6}\b/.exec(simples)?.[0]),
+  };
+}
+
+function acharFornecedor(texto: string, simples: string, fornecedores: readonly Fornecedor[]) {
+  const normalizado = ` ${normalizarNome(texto) ?? ""} `;
+
+  if (/\bfolha\b/.test(simples)) {
+    const folha = fornecedores.filter((f) => f.nomeNormalizado.startsWith("folha de pagamento"));
+    return { lista: folha, como: folha.length ? ("folha" as const) : null, nomeCitado: "folha de pagamento" };
+  }
+
+  // 1. O nome do cadastro aparece inteiro no texto: fica o mais longo (o sufixo distingue fornecedores).
+  const exatos = fornecedores.filter((f) => f.nomeNormalizado && normalizado.includes(` ${f.nomeNormalizado} `));
+  if (exatos.length) {
+    const maior = Math.max(...exatos.map((f) => f.nomeNormalizado.length));
+    return { lista: exatos.filter((f) => f.nomeNormalizado.length === maior), como: "exato" as const, nomeCitado: exatos[0]?.nome ?? null };
+  }
+
+  // 2. Erro de grafia: um trecho com cara de nome de empresa, comparado letra a letra com o cadastro.
+  const trechos = trechosComSufixo(texto);
+  let melhor = LETRAS_DE_TOLERANCIA + 1;
+  let achados: Fornecedor[] = [];
+  for (const trecho of trechos) {
+    for (const f of fornecedores) {
+      const d = distancia(trecho, f.nomeNormalizado, melhor);
+      if (d < melhor) { melhor = d; achados = [f]; }
+      else if (d === melhor && !achados.includes(f)) achados.push(f);
+    }
+  }
+  if (melhor <= LETRAS_DE_TOLERANCIA) return { lista: achados, como: "aproximado" as const, nomeCitado: trechos[0] ?? null };
+  return { lista: [] as Fornecedor[], como: null, nomeCitado: trechos[0] ?? null };
+}
+
+/** Sequências de palavras com inicial maiúscula (com &, e, de, da, do no meio) que terminam em Ltda, EPP, ME ou S.A. */
+export function trechosComSufixo(texto: string): string[] {
+  const palavras = texto.split(/[\s,;:?!()]+/).filter(Boolean);
+  const trechos: string[] = [];
+  let atual: string[] = [];
+  for (const palavra of palavras) {
+    const conector = /^(&|e|de|da|do|dos|das)$/.test(palavra);
+    if (/^[A-ZÀ-Ý]/.test(palavra) || (conector && atual.length)) atual.push(palavra);
+    else atual = [];
+    const ultima = normalizarNome(palavra) ?? "";
+    if (atual.length >= 2 && SUFIXOS.has(ultima.replace(/ /g, "")) && /^[A-Z]/.test(palavra)) {
+      // Também as versões sem as primeiras palavras ("Oi Orbitl Sistemas Ltda" → "Orbitl Sistemas Ltda").
+      for (let i = 0; i <= atual.length - 2; i++) trechos.push(normalizarNome(atual.slice(i).join(" ")) ?? "");
+      atual = [];
+    }
+  }
+  return trechos.filter(Boolean);
+}
+
+function extrairData(t: string, dataPedido: string): FiltroData | null {
+  const amplo = { primeiro: 1900, ultimo: 2999 };
+  let m = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(t);
+  if (m) return exata(normalizarData(m[0], amplo));
+  m = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(t);
+  if (m) return exata(normalizarData(`${doisDigitos(m[1])}/${doisDigitos(m[2])}/${m[3]}`, amplo));
+  m = /\b(\d{1,2})\/(\d{4})\b/.exec(t); // folha de pagamento de 09/2026
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 12) return { tipo: "mes", mes: Number(m[1]), ano: Number(m[2]) };
+  m = /\b(\d{1,2})\/(\d{1,2})\b(?!\/)/.exec(t); // D12: barra é dia/mês, sem ano
+  if (m) return diaMes(Number(m[1]), Number(m[2]));
+  m = new RegExp(`\\b(\\d{1,2}) de (${MESES.join("|")})\\b`).exec(t);
+  if (m) return diaMes(Number(m[1]), MESES.indexOf(m[2] ?? "") + 1);
+  m = new RegExp(`\\b(${MESES.join("|")})\\b`).exec(t);
+  if (m) return { tipo: "mes", mes: MESES.indexOf(m[1] ?? "") + 1, ano: null };
+  if (/\banteontem\b/.test(t)) return exata(somarDias(dataPedido, -2));
+  if (/\bontem\b/.test(t)) return exata(somarDias(dataPedido, -1));
+  if (/\bhoje\b/.test(t)) return exata(dataPedido);
+  return null;
+}
+
+function extrairValor(t: string): FiltroValor | null {
+  // "uns R$ 15,4 mil", "cerca de R$ 8,3 mil": vira uma faixa de uma unidade para cada lado (D11, a calibrar).
+  const aproximado = /(?:r\$\s*)?(\d+)(?:,(\d+))?\s*mil\b/.exec(t);
+  if (aproximado) {
+    const decimais = aproximado[2] ?? "";
+    const reais = Number(`${aproximado[1]}.${decimais || "0"}`) * 1000;
+    const unidade = 1000 / 10 ** decimais.length;
+    return { tipo: "faixa", minimo: Math.round((reais - unidade) * 100), maximo: Math.round((reais + unidade) * 100) };
+  }
+  const exato = /(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}|\d+\.\d{2})(?![\d/])/.exec(t);
+  const centavos = normalizarValor(exato?.[1]);
+  return centavos === null ? null : { tipo: "exato", centavos };
+}
+
+function exata(data: string | null): FiltroData | null {
+  return data === null ? null : { tipo: "exata", data };
+}
+
+function diaMes(dia: number, mes: number): FiltroData | null {
+  return dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12 ? { tipo: "dia-mes", dia, mes } : null;
+}
+
+function doisDigitos(n: string | undefined): string {
+  return (n ?? "").padStart(2, "0");
+}
+
+/** Soma dias a uma data aaaa-mm-dd, em UTC (sem fuso e sem relógio). */
+export function somarDias(data: string, dias: number): string {
+  const [a, m, d] = data.split("-").map(Number);
+  return new Date(Date.UTC(a ?? 0, (m ?? 1) - 1, (d ?? 1) + dias)).toISOString().slice(0, 10);
+}
+
+function semAcento(texto: string): string {
+  return texto.normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+/** Distância de edição (letras trocadas, faltando ou sobrando), parando cedo acima do limite. */
+export function distancia(a: string, b: string, limite: number): number {
+  if (Math.abs(a.length - b.length) > limite) return limite + 1;
+  let anterior = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const atual = [i];
+    let menor = i;
+    for (let j = 1; j <= b.length; j++) {
+      const custo = a[i - 1] === b[j - 1] ? 0 : 1;
+      const v = Math.min((anterior[j] ?? 0) + 1, (atual[j - 1] ?? 0) + 1, (anterior[j - 1] ?? 0) + custo);
+      atual.push(v);
+      if (v < menor) menor = v;
+    }
+    if (menor > limite) return limite + 1;
+    anterior = atual;
+  }
+  return anterior[b.length] ?? limite + 1;
+}
