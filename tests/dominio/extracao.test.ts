@@ -24,6 +24,14 @@ describe("extrairPedido: fornecedor (D2, D11)", () => {
   test("X4: 'folha' aponta para o fornecedor da folha de pagamento (regra 1)", () => {
     assert.deepEqual(extrair("comprovante da folha de julho").fornecedores.map((f) => f.nome), ["Folha de pagamento - Colaboradores"]);
   });
+  test("X6: 'do fornecedor Orbital Sistemas, é urgente': o nome sem sufixo é lido depois de duas preposições", () => {
+    const e = extrair("Preciso do comprovante de pagamento do fornecedor Orbital Sistemas, é urgente.");
+    assert.deepEqual(e.fornecedores.map((f) => f.nome), ["Orbital Sistemas Ltda"]);
+    assert.equal(e.comoAchouFornecedor, "comeco");
+  });
+  test("X7: o nome citado para na pontuação e na quebra de linha (assinatura do e-mail não entra)", () => {
+    assert.equal(extrair("comprovante da Sirius Comunicação\nObrigado,\nAna Lima").nomeCitado, "sirius comunicacao");
+  });
   test("X5: distância de edição conta letras trocadas, faltando e sobrando", () => {
     assert.equal(distancia("orbitl", "orbital", 2), 1);
     assert.equal(distancia("raiz", "roiz", 2), 1);

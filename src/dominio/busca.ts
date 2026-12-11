@@ -62,7 +62,9 @@ export function buscarPagamentos(indice: IndiceDePagamentos, pedido: PedidoExtra
   const incertos: Pagamento[] = [];
   for (const p of candidatos) {
     if (pedido.protocolo && p.protocolo !== null && p.protocolo !== pedido.protocolo) continue;
-    const avaliacoes = [avaliarFornecedor(p, pedido.fornecedores), avaliarData(p, pedido.data, dataPedido), avaliarValor(p, pedido.valor)];
+    // Pagamento sem protocolo, num pedido que cita o protocolo: não dá para saber se é ele (D18).
+    const protocolo: Avaliacao = pedido.protocolo && p.protocolo === null ? "incerto" : "sim";
+    const avaliacoes = [protocolo, avaliarFornecedor(p, pedido.fornecedores), avaliarData(p, pedido.data, dataPedido), avaliarValor(p, pedido.valor)];
     if (avaliacoes.includes("nao")) continue;
     (avaliacoes.includes("incerto") ? incertos : certos).push(p);
   }

@@ -13,15 +13,19 @@ export type FiltroValor = { tipo: "exato"; centavos: number } | { tipo: "faixa";
 
 export type PedidoExtraido = {
   fornecedores: Fornecedor[]; // os do cadastro que cabem no nome citado; vazio = não identificado
-  comoAchouFornecedor: "exato" | "aproximado" | "folha" | null;
+  comoAchouFornecedor: "exato" | "aproximado" | "comeco" | "folha" | null;
   nomeCitado: string | null; // o nome com cara de empresa que o pedido cita, achado ou não no cadastro
   data: FiltroData | null;
   valor: FiltroValor | null;
   protocolo: string | null;
+  origem?: "regra" | "ia"; // "ia" quando algum campo veio da leitura feita pela IA (D2)
 };
 
 /** Até quantas letras de diferença o nome citado aceita (D11, a calibrar nos 150). */
 export const LETRAS_DE_TOLERANCIA = 2;
+
+/** Um nome citado sem sufixo só vale como começo de nome do cadastro com pelo menos 5 letras (D21, trava de 11/12). */
+export const LETRAS_MINIMAS_DO_COMECO = 5;
 
 const MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const SUFIXOS = new Set(["ltda", "epp", "me", "sa"]);
@@ -71,7 +75,38 @@ function acharFornecedor(texto: string, simples: string, fornecedores: readonly 
     }
   }
   if (melhor <= LETRAS_DE_TOLERANCIA) return { lista: achados, como: "aproximado" as const, nomeCitado: trechos[0] ?? null };
-  return { lista: [] as Fornecedor[], como: null, nomeCitado: trechos[0] ?? null };
+
+  // 3. Nome sem sufixo ("da NuvemBR"): vale se for o começo, em palavras inteiras, de nomes do cadastro.
+  //    Começo que serve para mais de um fornecedor fica com todos: a decisão pergunta, nunca escolhe um.
+  const citados = trechosCitados(texto).filter((t) => t.replace(/[^a-z0-9]/g, "").length >= LETRAS_MINIMAS_DO_COMECO);
+  for (const citado of citados) {
+    const comecos = fornecedores.filter((f) => f.nomeNormalizado.startsWith(`${citado} `));
+    if (comecos.length) return { lista: comecos, como: "comeco" as const, nomeCitado: citado };
+  }
+  return { lista: [] as Fornecedor[], como: null, nomeCitado: trechos[0] ?? citados[0] ?? null };
+}
+
+/**
+ * Nomes citados depois de "da", "do", "para a", "pra" ou "fornecedor": as palavras com inicial
+ * maiúscula (e os conectores entre elas), até a primeira pontuação ou quebra de linha. Normalizados.
+ */
+export function trechosCitados(texto: string): string[] {
+  const trechos: string[] = [];
+  for (const m of texto.matchAll(/(?<=^|[\s(])(?:da|do|para a|para o|pra|fornecedor)\s+/gi)) {
+    const resto = texto.slice((m.index ?? 0) + m[0].length).split(/\r?\n/)[0] ?? "";
+    const palavras: string[] = [];
+    for (const bruta of resto.split(/\s+/)) {
+      const palavra = bruta.split(/[?,!;:().]/)[0] ?? "";
+      const conector = /^(&|e|de|da|do|dos|das)$/.test(palavra);
+      if (/^[A-ZÀ-Ý]/.test(palavra) || (conector && palavras.length)) palavras.push(palavra);
+      else break;
+      if (palavra !== bruta) break;
+    }
+    while (palavras.length && /^(&|e|de|da|do|dos|das)$/.test(palavras[palavras.length - 1] ?? "")) palavras.pop();
+    const normalizado = normalizarNome(palavras.join(" "));
+    if (normalizado) trechos.push(normalizado);
+  }
+  return trechos;
 }
 
 /** Sequências de palavras com inicial maiúscula (com &, e, de, da, do no meio) que terminam em Ltda, EPP, ME ou S.A. */
@@ -93,7 +128,8 @@ export function trechosComSufixo(texto: string): string[] {
   return trechos.filter(Boolean);
 }
 
-function extrairData(t: string, dataPedido: string): FiltroData | null {
+/** Lê a data de um texto já em minúsculas e sem acento (D12). */
+export function extrairData(t: string, dataPedido: string): FiltroData | null {
   const amplo = { primeiro: 1900, ultimo: 2999 };
   let m = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(t);
   if (m) return exata(normalizarData(m[0], amplo));
@@ -113,7 +149,8 @@ function extrairData(t: string, dataPedido: string): FiltroData | null {
   return null;
 }
 
-function extrairValor(t: string): FiltroValor | null {
+/** Lê o valor de um texto já em minúsculas e sem acento. */
+export function extrairValor(t: string): FiltroValor | null {
   // "uns R$ 15,4 mil", "cerca de R$ 8,3 mil": vira uma faixa de uma unidade para cada lado (D11, a calibrar).
   const aproximado = /(?:r\$\s*)?(\d+)(?:,(\d+))?\s*mil\b/.exec(t);
   if (aproximado) {
@@ -143,6 +180,34 @@ function doisDigitos(n: string | undefined): string {
 export function somarDias(data: string, dias: number): string {
   const [a, m, d] = data.split("-").map(Number);
   return new Date(Date.UTC(a ?? 0, (m ?? 1) - 1, (d ?? 1) + dias)).toISOString().slice(0, 10);
+}
+
+/**
+ * Acha o fornecedor por um nome solto (o que a IA leu no pedido), com as mesmas regras do texto:
+ * nome igual, até 2 letras de diferença no nome inteiro, ou começo com 5 letras ou mais.
+ */
+export function acharFornecedorPorNome(nome: string, fornecedores: readonly Fornecedor[]): Pick<PedidoExtraido, "fornecedores" | "comoAchouFornecedor" | "nomeCitado"> {
+  const citado = normalizarNome(nome);
+  if (!citado) return { fornecedores: [], comoAchouFornecedor: null, nomeCitado: null };
+  const iguais = fornecedores.filter((f) => f.nomeNormalizado === citado);
+  if (iguais.length) return { fornecedores: iguais, comoAchouFornecedor: "exato", nomeCitado: citado };
+  let melhor = LETRAS_DE_TOLERANCIA + 1;
+  let achados: Fornecedor[] = [];
+  for (const f of fornecedores) {
+    const d = distancia(citado, f.nomeNormalizado, melhor);
+    if (d < melhor) { melhor = d; achados = [f]; } else if (d === melhor) achados.push(f);
+  }
+  if (melhor <= LETRAS_DE_TOLERANCIA) return { fornecedores: achados, comoAchouFornecedor: "aproximado", nomeCitado: citado };
+  if (citado.replace(/[^a-z0-9]/g, "").length >= LETRAS_MINIMAS_DO_COMECO) {
+    const comecos = fornecedores.filter((f) => f.nomeNormalizado.startsWith(`${citado} `));
+    if (comecos.length) return { fornecedores: comecos, comoAchouFornecedor: "comeco", nomeCitado: citado };
+  }
+  return { fornecedores: [], comoAchouFornecedor: null, nomeCitado: citado };
+}
+
+/** Minúsculas e sem acento, a forma em que a data e o valor são lidos. */
+export function simplificar(texto: string): string {
+  return semAcento(texto).toLowerCase();
 }
 
 function semAcento(texto: string): string {

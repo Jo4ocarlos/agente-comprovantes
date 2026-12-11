@@ -108,15 +108,64 @@ describe("Busca: nenhum, um ou vários pagamentos (regras 3, 5 e 6, D11)", () =>
     assert.equal(d.acao, "enviar");
   });
 
+  // D21, travas aprovadas em 11/12 para o nome citado sem sufixo.
+  test("B8: nome sem sufixo que é o começo de um só fornecedor acha o fornecedor", () => {
+    const orbital = comprovante({ fornecedor: "Orbital Sistemas Ltda", fornecedorNormalizado: "orbital sistemas ltda", cnpj: "99000003000100" });
+    assert.equal(decidirPedido("Preciso do comprovante da Orbital (R$ 1.234,56).", ANA_MARKETING, [orbital]).acao, "enviar");
+  });
+  test("B9: nome sem sufixo que serve para mais de um fornecedor é ambíguo: pergunta, nunca escolhe um", () => {
+    // "Raiz Engenharia" é o começo de "Raiz Engenharia Ltda" e de "Raiz Engenharia EPP", e só há pagamento da Ltda.
+    const d = decidirPedido("Preciso do comprovante da Raiz Engenharia (R$ 1.234,56).", ANA_MARKETING, [comprovante()]);
+    assert.equal(d.acao, "pedir_informacao");
+    assert.match(d.motivo, /mais de um fornecedor/);
+  });
+  test("B10: começo com menos de 5 letras não acha fornecedor", () => {
+    // "Raiz" tem 4 letras: mesmo sendo o começo de nomes do cadastro, não vale.
+    const d = decidirPedido("Preciso do comprovante da Raiz (R$ 1.234,56).", ANA_MARKETING, [comprovante()]);
+    assert.equal(d.acao, "escalar");
+    assert.equal(d.comprovante, null);
+  });
+  test("B11: empresa sem sufixo que não está no cadastro escala por falta de comprovante (regra 5)", () => {
+    const d = decidirPedido("Podem enviar o comprovante do pagamento para a Sirius Comunicação? Foi em outubro.", ANA_MARKETING, [comprovante()]);
+    assert.equal(d.acao, "escalar");
+    assert.match(d.motivo, /Nenhum comprovante/);
+  });
+
   test("B7: pedido sem nenhum dado que identifique o pagamento escala, sem palpite (D10, sem IA)", () => {
     assert.equal(decidirPedido("Oi, tudo bem? Preciso de um comprovante.", ANA_MARKETING, [comprovante()]).acao, "escalar");
   });
 });
 
-describe("Campo ilegível na busca (D18)", () => {
-  test("I1: um certo e outro do mesmo fornecedor com o valor ilegível: pergunta, não envia", () => {
+describe("Campo ilegível na busca (D18, variante B aprovada em 11/12)", () => {
+  // Mudou em 11/12 com o ok do João: antes, este caso perguntava.
+  test("I1: valor exato bate com um pagamento; outro do fornecedor com o valor ilegível não impede o envio", () => {
     const d = decidirPedido(PEDIDO_COM_VALOR, ANA_MARKETING, [comprovante(), comprovante({ protocolo: "PAG2026000002", valor: null })]);
+    assert.equal(d.acao, "enviar");
+    assert.equal(d.comprovante?.protocolo, "PAG2026000001");
+  });
+  test("I4: só o mês, com outro pagamento do mês com a data ilegível: pergunta (prova fraca)", () => {
+    const d = decidirPedido("Preciso do comprovante do pagamento da Raiz Engenharia Ltda de março.", ANA_MARKETING, [
+      comprovante(), comprovante({ protocolo: "PAG2026000002", data: null }),
+    ]);
     assert.equal(d.acao, "pedir_informacao");
+  });
+  test("I5: valor aproximado, com outro pagamento com o valor ilegível: pergunta (prova fraca)", () => {
+    const d = decidirPedido("Preciso do comprovante da Raiz Engenharia Ltda, uns R$ 1,2 mil.", ANA_MARKETING, [
+      comprovante(), comprovante({ protocolo: "PAG2026000002", valor: null }),
+    ]);
+    assert.equal(d.acao, "pedir_informacao");
+  });
+  test("I6: valor exato, e o outro tem o mesmo valor legível mas a data ilegível: pergunta (é mesmo um segundo candidato)", () => {
+    const d = decidirPedido("Preciso do comprovante da Raiz Engenharia Ltda de 10/03, no valor de R$ 1.234,56.", ANA_MARKETING, [
+      comprovante(), comprovante({ protocolo: "PAG2026000002", data: null }),
+    ]);
+    assert.equal(d.acao, "pedir_informacao");
+  });
+  test("I7: protocolo citado bate com um pagamento; outro sem protocolo e com o valor ilegível não impede o envio", () => {
+    const d = decidirPedido("Preciso do comprovante PAG-2026-000001 da Raiz Engenharia Ltda.", ANA_MARKETING, [
+      comprovante(), comprovante({ protocolo: null, valor: null }),
+    ]);
+    assert.equal(d.acao, "enviar");
   });
   test("I2: só sobrou o pagamento com o valor ilegível: escala", () => {
     const d = decidirPedido(PEDIDO_COM_VALOR, ANA_MARKETING, [comprovante({ valor: null })]);
