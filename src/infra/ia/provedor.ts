@@ -95,6 +95,19 @@ export function emHorarioDePico(quando: Date): boolean {
 
 export type Uso = { entradaCache: number; entrada: number; saida: number };
 
+/**
+ * O máximo que uma chamada pode custar, antes de ela sair (teto de gasto, D10): a preço de pico,
+ * toda a entrada sem cache e a saída no limite de tokens. A entrada é contada em bytes das
+ * mensagens: cada token cobre pelo menos um byte, então a conta nunca fica abaixo da real.
+ * Sem limite de saída no corpo, não há pior caso: devolve infinito, e a chamada não sai.
+ */
+export function piorCustoDaChamada(p: Provedor, corpo: Record<string, unknown>): number {
+  const entrada = Buffer.byteLength(JSON.stringify(corpo["messages"] ?? []), "utf8");
+  const saida = Number(corpo["max_tokens"] ?? corpo["max_completion_tokens"]);
+  if (!Number.isFinite(saida) || saida <= 0) return Number.POSITIVE_INFINITY;
+  return (entrada * p.precos.entrada + saida * p.precos.saida) / 1_000_000;
+}
+
 export function custoDaChamada(p: Provedor, uso: Uso, quando: Date): number {
   const fator = p.descontoForaDoPico && !emHorarioDePico(quando) ? 0.5 : 1;
   return ((uso.entradaCache * p.precos.entradaCache + uso.entrada * p.precos.entrada + uso.saida * p.precos.saida) / 1_000_000) * fator;

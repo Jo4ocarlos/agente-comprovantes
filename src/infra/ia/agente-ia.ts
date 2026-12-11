@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mascararParaIa, validarExtracaoIa, validarRascunho, type CamposDaResposta, type ExtracaoIa } from "../../dominio/ia.ts";
 import { chamarModelo, ErroDeModelo, type Dependencias } from "./cliente.ts";
-import { custoDaChamada, emHorarioDePico, type Provedor } from "./provedor.ts";
+import { custoDaChamada, emHorarioDePico, piorCustoDaChamada, type Provedor } from "./provedor.ts";
 import { corpoDeExtracao, corpoDeRascunho } from "./mensagens.ts";
 
 export type Tarefa = "extracao" | "rascunho";
@@ -75,7 +75,8 @@ export type OpcoesDoAgente = {
  */
 export class AgenteDeIa {
   readonly registro: LinhaDoRegistro[] = [];
-  private gastoDoPrincipal = 0;
+  private gastoDoPrincipal = 0; // inclui o pior custo das chamadas que podem ter sido cobradas sem resposta
+  private reservado = 0; // pior custo das chamadas ao principal que estão no ar
   private readonly livreEm = new Map<string, number>();
   private readonly opcoes: OpcoesDoAgente;
 
@@ -129,17 +130,22 @@ export class AgenteDeIa {
       this.registrar({ idPedido, tarefa, p, resultado: "falha", erro: "falha forçada para teste" });
       return null;
     }
-    if (p === this.opcoes.deepseek && this.gastoDoPrincipal >= this.opcoes.tetoUsd) {
+    // Teto de gasto (D10): antes de sair, a chamada reserva o pior custo possível dela. Com várias
+    // chamadas em paralelo, as que estão no ar já contam, e o gasto nunca passa do teto.
+    const principal = p === this.opcoes.deepseek;
+    const reserva = principal ? piorCustoDaChamada(p, corpo) : 0;
+    if (principal && this.gastoDoPrincipal + this.reservado + reserva > this.opcoes.tetoUsd) {
       this.registrar({ idPedido, tarefa, p, resultado: "pulado", erro: `teto de gasto de US$ ${this.opcoes.tetoUsd} atingido` });
       return null;
     }
+    this.reservado += reserva;
     await this.esperarVez(p);
     const deps = this.opcoes.dependencias;
     const inicio = deps.agora();
     try {
       const resposta = await chamarModelo(p, corpo, deps);
       const custo = custoDaChamada(p, resposta.uso, inicio);
-      if (p === this.opcoes.deepseek) this.gastoDoPrincipal += custo;
+      if (principal) this.gastoDoPrincipal += custo;
       let json: unknown;
       try {
         json = JSON.parse(resposta.conteudo);
@@ -156,8 +162,14 @@ export class AgenteDeIa {
       return valor;
     } catch (erro) {
       const mensagem = erro instanceof ErroDeModelo ? `${erro.tipo}: ${erro.message}` : "erro inesperado";
+      // Sem resposta (tempo, rede) ou com resposta ilegível, não dá para saber se o provedor cobrou:
+      // o pior custo fica contado no teto. Erro HTTP e limite (429/503) não são cobrados.
+      const cobrancaIncerta = !(erro instanceof ErroDeModelo) || !["http", "limite"].includes(erro.tipo);
+      if (principal && cobrancaIncerta) this.gastoDoPrincipal += reserva;
       this.registrar({ idPedido, tarefa, p, inicio, resultado: "falha", erro: mensagem });
       return null;
+    } finally {
+      this.reservado -= reserva;
     }
   }
 

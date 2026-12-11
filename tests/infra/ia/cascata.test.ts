@@ -1,7 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { AgenteDeIa, CacheEmMemoria } from "../../../src/infra/ia/agente-ia.ts";
-import { custoDaChamada, provedoresDoAmbiente, type Provedor } from "../../../src/infra/ia/provedor.ts";
+import { custoDaChamada, piorCustoDaChamada, provedoresDoAmbiente, type Provedor } from "../../../src/infra/ia/provedor.ts";
+import { corpoDeRascunho } from "../../../src/infra/ia/mensagens.ts";
 import type { Dependencias } from "../../../src/infra/ia/cliente.ts";
 import { camposDaResposta, escolherResposta, precisaDeIa } from "../../../src/dominio/ia.ts";
 import { extrairPedido } from "../../../src/dominio/extracao.ts";
@@ -213,5 +214,46 @@ describe("Configuração e custo", () => {
     assert.equal(custoDaChamada(DEEPSEEK, uso, new Date("2026-12-14T02:00:00Z")), 1.506);
     assert.equal(custoDaChamada(DEEPSEEK, uso, new Date("2026-12-12T02:00:00Z")), 0.753);
     assert.equal(custoDaChamada(DEEPSEEK, uso, new Date("2026-12-14T05:00:00Z")), 0.753);
+  });
+});
+
+describe("Teto de gasto com chamadas em paralelo (D10, revisão de 11/12)", () => {
+  const envio = decidirPedido("Preciso do comprovante da Raiz Engenharia Ltda (R$ 1.234,56).", ANA_MARKETING, [comprovante()]);
+  const campos = camposDaResposta(envio);
+  const pior = piorCustoDaChamada(DEEPSEEK, corpoDeRascunho(DEEPSEEK, campos));
+  const PICO = (sim: ReturnType<typeof simular>): Dependencias => ({ ...sim.deps, agora: () => new Date("2026-12-14T02:00:00Z") }); // segunda, 02h UTC: preço cheio
+  const BOM = "Olá, Ana. Segue em anexo o comprovante do pagamento a Raiz Engenharia Ltda, de 10/03/2026, no valor de R$ 1.234,56.";
+  // Resposta que custa o pior caso: toda a entrada sem cache e a saída no limite de tokens.
+  const caro: Passo = (init) => {
+    const corpo = JSON.parse(String(init.body));
+    const usage = { prompt_cache_hit_tokens: 0, prompt_cache_miss_tokens: Buffer.byteLength(JSON.stringify(corpo.messages)), completion_tokens: corpo.max_tokens };
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ resposta: BOM }) } }], usage }), { status: 200 });
+  };
+  const comTeto = (sim: ReturnType<typeof simular>, vezes: number) =>
+    new AgenteDeIa({ deepseek: DEEPSEEK, groq: GROQ, cache: new CacheEmMemoria(), dependencias: PICO(sim), tetoUsd: vezes * pior });
+
+  // Sem a reserva, as 5 passavam pela conferência ao mesmo tempo, com o gasto ainda em zero.
+  test("K11: 5 rascunhos em paralelo, teto para 2,5 chamadas no pior caso: só 2 saem, e o gasto não passa do teto", async () => {
+    const sim = simular({ deepseek: [caro, caro, caro, caro, caro] });
+    const a = comTeto(sim, 2.5);
+    await Promise.all([1, 2, 3, 4, 5].map((i) => a.redigir(`PED-${i}`, campos)));
+    assert.equal(sim.chamadas.length, 2);
+    assert.equal(a.registro.filter((l) => l.resultado === "pulado").length, 3);
+    assert.ok(a.gastoUsd <= 2.5 * pior);
+  });
+  test("K12: chamada sem resposta no tempo limite fica no teto pelo pior custo (o provedor pode ter cobrado)", async () => {
+    const sim = simular({ deepseek: [semResposta] });
+    const a = comTeto(sim, 1.5);
+    await a.redigir("PED-1", campos);
+    await a.redigir("PED-2", campos);
+    assert.equal(sim.chamadas.length, 1);
+    assert.deepEqual(a.registro.map((l) => l.resultado), ["falha", "pulado"]);
+  });
+  test("K13: erro HTTP não é cobrado: a reserva volta, e a chamada seguinte sai", async () => {
+    const sim = simular({ deepseek: [erroHttp(500), caro] });
+    const a = comTeto(sim, 1.5);
+    await a.redigir("PED-1", campos);
+    assert.equal((await a.redigir("PED-2", campos)).degrau, "deepseek");
+    assert.equal(sim.chamadas.length, 2);
   });
 });

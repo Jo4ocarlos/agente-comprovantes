@@ -70,7 +70,8 @@ const linhas = await emParalelo(pedidos, Number(opcoes.concorrencia), async (ped
   return { pedido, decisao, linha: linhaDePredicao(pedido, decisao, escolherResposta(rascunho, decisao)) };
 });
 
-// Gravação, sempre em ordem de id: a mesma entrada dá o mesmo arquivo.
+// Gravação na ordem da lista de pedidos, que o leitor entrega ordenada por id, e não na ordem em
+// que as chamadas terminam: emParalelo guarda cada resultado na posição do seu pedido.
 const pasta = idsPedidos ? join("resultados", "testes", opcoes.rotulo) : "resultados";
 mkdirSync(pasta, { recursive: true });
 const gravar = (nome: string, selecionadas: typeof linhas): void =>
