@@ -232,6 +232,7 @@ Cada campo vira uma forma só, a mesma no comprovante, no pedido e no cadastro (
 **Decididas por mim em 10/12, pelos princípios do `CLAUDE.md`:**
 - **Janela de anos como parâmetro, em todos os formatos.** Os anos 2016, 2027 e 2062 aparecem em dd/mm/aa, dd/mm/aaaa, aaaa-mm-dd e dd-mmm-aaaa. A regra "ano diferente de 26 vira null" vale para todos, com a janela `{ primeiro, ultimo }` passada por quem chama. Escrever 2026 dentro da função decoraria a base.
 - **Valor negativo vira `null` em todo formato**, como na largura fixa. Há 155 negativos nos XML.
+- **Valor zerado (R$ 0,00) também vira `null`** (11/12): não é pagamento, é o valor que falta. São 323, nos três formatos; nenhum outro valor fica abaixo de R$ 10,00. Lido como zero, o pagamento sumia da busca e podia deixar o agente enviar outro do mesmo fornecedor; como `null`, ele fica incerto (D18). **Descartado:** aceitar o zero como valor legível.
 - **Protocolo malformado vira `null`.** Um centro de custo na coluna do protocolo (`CC-RH-03`) viraria a chave `CCRH03` e juntaria pagamentos diferentes no mesmo grupo (D11), o que pode levar a enviar o arquivo errado.
 - **CNPJ: só a pontuação e os espaços saem.** Com 13 dígitos ou a letra O no lugar do zero, vira `null`. Um CNPJ lido errado pode apontar outro fornecedor e outro centro de custo padrão.
 - **Largura fixa: só 13 dígitos.** Espaços no lugar dos zeros não aparecem na base e fogem do layout: `null`.

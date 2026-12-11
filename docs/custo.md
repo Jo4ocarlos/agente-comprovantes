@@ -29,7 +29,9 @@ Rodadas de 11/12/2026, sexta-feira, por volta das 15h UTC (fora do pico):
 | Cascata com o DeepSeek forçado a falhar | 4 | 4 ao Groq (extrações) | 1.712 / 0 tokens | 287 tokens | US$ 0 |
 | **Total** | | **32** | | | **US$ 0,001903** |
 
-**Diferença de saldo no painel:** a conferir. O gasto até aqui (0,2 centavo de dólar) fica abaixo do que o painel mostra; a conferência entre as duas fontes vale para a execução final.
+**Conferido no painel em 11/12:** 28 chamadas e 11.150 tokens nos últimos 30 dias, exatamente os números do registro (28 chamadas; 2.816 + 6.903 + 1.431 tokens). O custo aparece como "menos de US$ 0,01", e o saldo continua em US$ 9,77: abaixo de um centavo, o painel não mostra a diferença. A conferência em dólar fica para a execução final.
+
+**Saldo antes da execução final:** US$ 9,77, anotado pelo João em 11/12, por volta das 14h45 (Brasília).
 
 ## Projeção para a execução final (8.000 pedidos)
 
@@ -41,11 +43,13 @@ Rodadas de 11/12/2026, sexta-feira, por volta das 15h UTC (fora do pico):
 
 ## Em produção
 
-- **Volume:** os 8.000 pedidos da base cobrem de 02/11 a 27/11/2026, cerca de 300 por dia ou 9.200 por mês.
-- **Custo do modelo:** 9.200 rascunhos por mês dão de US$ 0,65 (fora do pico) a US$ 1,30 (no pico) por mês. A extração pela IA fica em cerca de 0,05% dos pedidos.
+- **Volume:** os 8.000 pedidos da base cobrem de 02/11 a 27/11/2026 e caem em 20 dias úteis: cerca de 400 por dia útil, ou 8.000 por mês. É a mesma convenção da estimativa de horas economizadas.
+- **Custo do modelo:** 8.000 rascunhos por mês dão de cerca de US$ 0,57 (fora do pico) a US$ 1,13 (no pico) por mês. A extração pela IA fica em cerca de 0,05% dos pedidos.
 - **O que já reduz o custo:** regra primeiro (a extração por regra é de graça); cache por pedido (rodar de novo não paga); cache de prefixo do provedor (a instrução de sistema é igual em todas as chamadas, e 2.176 dos 6.994 tokens de entrada da rodada de 20 vieram do cache, a 2% do preço); modo pensando desligado; e o texto-modelo como último degrau.
 - **O que pesa mais em produção não é o modelo:** é a revisão humana dos envios no começo (D6) e a aprovação do provedor pela governança de IA da empresa.
 
 ## Assistente de programação
 
-_A preencher: plano pessoal._
+Claude Code, modelo Claude Opus 5.5, no plano Pro anual, que eu já tinha antes do case. O uso semanal do plano passou de 12% (10/12/2026, 10h42) para 30% (11/12/2026), conforme prints da tela de uso. Parte desse uso foi em outras atividades, fora do case. Não houve custo adicional à assinatura.
+
+**Custo de construir e custo de operar:** construir usou uma fração de uma assinatura que já existia; operar é a API do modelo, em centavos por mês.

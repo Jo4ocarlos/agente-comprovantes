@@ -17,7 +17,8 @@ Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
 - **Rodadas reais:**
   - 20 pedidos: US$ 0,0014 e 20 rascunhos aceitos;
   - os 4 pedidos "Faro" pelo DeepSeek e depois com o DeepSeek forçado a falhar: o Groq extraiu os 4, e os 4 escalaram.
-- `npm test`: 252 testes passando.
+- **Investigação dos 118 contra 175 (11/12, tarde):** encerrada; são 118. Na mesma investigação apareceram 323 comprovantes com valor zerado, que agora viram `null` (D17). 6 pedidos dos 7.800 deixam de enviar e passam a perguntar; nos 150, continua 150 de 150.
+- `npm test`: 255 testes passando.
 - Os 50 de medição não foram abertos.
 
 ## Próximos passos
@@ -35,4 +36,3 @@ Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
 ## Em aberto
 
 - Teto de gasto do principal: proposto US$ 2.
-- Valor em branco na largura fixa: o leitor confirma 118; a diferença para os 175 da contagem manual continua sem explicação.

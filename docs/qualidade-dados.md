@@ -2,7 +2,7 @@
 
 Defeitos encontrados na base, como cada um foi tratado e o que foi sinalizado ou descartado.
 
-> Em construção. Desde 11/12 as contagens dos comprovantes vêm dos leitores, registro a registro (`npm run contar`), e as dos pedidos vêm do leitor dos três canais.
+As contagens dos comprovantes vêm dos leitores, registro a registro (`npm run contar`), e as dos pedidos, do leitor dos três canais.
 
 ## Pedidos
 
@@ -76,7 +76,8 @@ Contagem por script nos arquivos, olhando só o campo em questão. O tratamento 
 | Data | Data impossível | mês `00` e `13` (`05/13/2026`), `30-fev-2026`, `31-fev-2026` | algumas dezenas, em todos os formatos |
 | Data | Data em branco na largura fixa | 8 espaços | 98 linhas |
 | Valor | Negativo | `-1.234,56`, `R$ -1.234,56`, `-000000727004` | 155 nos XML, 52 na largura fixa |
-| Valor | Em branco | `<valor moeda="BRL"/>`, `vlr=""`, 13 espaços | XML: 99 no v1 e 161 no v2; largura fixa: 118 |
+| Valor | Em branco | `<valor moeda="BRL"/>`, `vlr=""`, 13 espaços | XML: 99 no v1 e 161 no v2; largura fixa: 118. O leitor conta 1.147 em toda a base (ver abaixo) |
+| Valor | Zerado | `0,00`, `0.00`, `R$ 0,00`, `0000000000000` | 323: 102 nos XML, 104 nos TXT (34 na largura fixa), 117 no Excel. Nenhum outro valor fica abaixo de R$ 10,00 |
 | CNPJ | Letra O no lugar do zero | `99.3O1.212/0001-00` | 221 nos XML, 171 nos TXT |
 | CNPJ | Um dígito a menos | `99.300.776/0001-0` | 233 nos XML, 161 nos TXT |
 | CNPJ | Espaço depois da barra | `99.300.776/ 0001-00` | 232 nos XML, 211 nos TXT; lido normalmente |
@@ -84,16 +85,16 @@ Contagem por script nos arquivos, olhando só o campo em questão. O tratamento 
 | Colunas | Centro de custo na coluna do CNPJ ou do protocolo | `CC-MKT-99` no lugar do CNPJ | algumas dezenas, nos TXT delimitados |
 | Protocolo | Protocolo colado com a data | `PAG-2026-0312012026-03-05` | 14 nos TXT delimitados |
 | Protocolo | Arquivo XML quebrado dentro do protocolo | `PAG-<?xml version=` | 1 nos XML |
-| Linha | Linha de largura fixa cortada ou vazia | linhas com 60 a 94 caracteres, em vez de 103 | cerca de 90 cortadas e 12 vazias, em 15 arquivos |
+| Linha | Linha de largura fixa cortada | linhas com 60 a 94 caracteres, em vez de 103: perdem o fim (centro de custo, protocolo, forma, via), nunca o valor | 68 |
 | Centro de custo | Um dígito só | `CC-PRD-0`, `CC-RH-0`, `CC-FIN-0` | 3, todos em linhas cortadas. O `CC-MKT-1` não apareceu |
 
 Não é defeito, mas a normalização precisa aceitar: o RH tem área de duas letras (`CC-RH-01`); os meses abreviados vêm em português (`fev`, `abr`, `mai`, `ago`, `set`, `out`); os nomes têm `&` (7.990 nos XML) e pontos (`S.A.`, `Ltda.`); a largura fixa escreve o nome em maiúsculas, sem acento; o XML v1 traz o valor com atributo (`<valor moeda="BRL">`).
 
-**Divergências com a conferência manual de 10/12:** as datas dd/mm/aaaa (6.598) e dd/mm/aa (10.581) batem com o XML v1; somando XML v2, TXT e Excel, há mais. Na largura fixa, contei 118 valores em branco nas linhas completas, não 175; a diferença pode estar nas linhas cortadas. Fica para conferir com o leitor.
+**Divergências com a conferência manual de 10/12:** as datas dd/mm/aaaa (6.598) e dd/mm/aa (10.581) batem com o XML v1; somando XML v2, TXT e Excel, há mais. Na largura fixa, o script achou 118 valores em branco, não 175 (ver "Outros achados").
 
 ## Contagens com os leitores (11/12)
 
-Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do Excel. Registraram 8.148 defeitos.
+Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do Excel. Registraram 8.471 defeitos.
 
 | Contagem | XML | TXT | Excel | Total |
 |---|---|---|---|---|
@@ -101,7 +102,7 @@ Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do
 | Centro de custo inexistente no cadastro | 519 | 493 | 474 | 1.486 |
 | Sem protocolo | 311 | 287 | 297 | 895 |
 | Sem data legível | 772 | 708 | 773 | 2.253 |
-| Sem valor legível | 519 | 563 | 527 | 1.609 |
+| Sem valor legível | 621 | 667 | 644 | 1.932 |
 | Sem CNPJ legível | 1.013 | 1.034 | 1.094 | 3.141 |
 | Folha (CC-RH-02) | 0 | 2 | 2 | 4 |
 
@@ -114,6 +115,7 @@ Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do
 | Data ilegível ou fora da janela de anos | 1.049 | `null` (D17) |
 | Protocolo em branco | 886 | pagamento sozinho (D21) |
 | Valor ilegível ou negativo | 462 | `null` (D17) |
+| Valor zerado (R$ 0,00) | 323 | `null`; pagamento incerto na busca (D17, D18) |
 | Linha de TXT delimitado com campos a mais ou a menos | 93 | não lida (D19) |
 | Separador duplicado depois da data no TXT com barra | 68 | corrigido e registrado (D19) |
 | Linha de largura fixa cortada | 68 | não lida (D19) |
@@ -127,7 +129,8 @@ Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do
 - **A folha tem só 4 registros**, de julho a outubro de 2026, com o fornecedor "Folha de pagamento - Colaboradores". Todo pedido de folha de outro mês escala por falta de comprovante (regra 5).
 - **Os pagamentos vão de 01/01 a 31/10/2026**, cerca de 15 mil por mês. Um pedido de "ontem" (feito em novembro) nunca acha pagamento e escala.
 - **1.838 protocolos têm mais de um registro** (as 500 segundas vias e cópias do mesmo pagamento em arquivos diferentes). Em só 1 deles o valor, a data ou o CNPJ diferem entre os registros.
-- **Valor em branco na largura fixa: o leitor confirma 118** nas linhas completas, como na conferência de 10/12. As 68 linhas cortadas não são lidas. A diferença para os 175 da contagem manual continua sem explicação.
+- **Valor em branco na largura fixa: são 118, e a divergência com os 175 da contagem manual foi encerrada em 11/12.** Das 14.936 linhas completas, 14.766 têm 13 dígitos, 118 estão em branco e 52 são negativas. As 68 linhas cortadas têm o valor preenchido: o corte leva o fim da linha, nunca o valor. Nenhuma forma de contar dá 175 na largura fixa (no texto cru, com as linhas cortadas, começando com espaço, zerados ou negativos). Na conferência de 10/12, 175 também era o número de pagamentos sem protocolo nos XML; pode ter sido uma troca de anotação.
+- **Valor zerado, achado na mesma investigação:** 323 comprovantes têm R$ 0,00, nos três formatos. Até 11/12 o leitor aceitava como um valor legível, e o pagamento saía da busca sempre que o pedido citava um valor. Agora vira `null` e o pagamento fica incerto (D17, D18), como o negativo. Efeito nos 7.950 pedidos fora da medição: 6 deixam de enviar e passam a perguntar, porque o pagamento zerado do mesmo fornecedor (em 4 deles, também sem data) pode ser o pedido. Nenhum envio novo; nos 150, continua 150 de 150.
 
 ## Cadastros
 
