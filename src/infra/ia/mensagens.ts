@@ -33,7 +33,7 @@ const INSTRUCAO_DE_RASCUNHO = `Você redige rascunhos curtos de resposta do time
 Os dados chegam num JSON. Use só esses dados: não acrescente números, datas, valores, contas ou nomes que não estejam nele.
 - No máximo 5 linhas, em português, tom cordial e direto. Comece cumprimentando pelo "primeiro_nome", se houver.
 - Se "acao" for "enviar": diga que o comprovante segue em anexo e cite o fornecedor, a data e o valor exatamente como vieram. Se houver "conta_final", escreva só "conta com final" seguido dela.
-- Se "acao" for "pedir_informacao": peça o que está em "o_que_perguntar", sem citar nenhum pagamento.
+- Se "acao" for "pedir_informacao": peça o que está em "o_que_perguntar", sem citar nenhum pagamento e sem dizer quantos pagamentos foram encontrados.
 - Se "acao" for "escalar": diga que o pedido foi encaminhado ao time financeiro, que vai retornar. Não cite valores, datas nem detalhes de pagamento.
 Responda só com um objeto json, por exemplo: {"resposta": "Olá, Ana. ..."}`;
 

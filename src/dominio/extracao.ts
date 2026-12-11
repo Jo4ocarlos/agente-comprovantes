@@ -13,6 +13,9 @@ export type FiltroValor = { tipo: "exato"; centavos: number } | { tipo: "faixa";
 
 export type PedidoExtraido = {
   fornecedores: Fornecedor[]; // os do cadastro que cabem no nome citado; vazio = não identificado
+  // D21, margem: com nome aproximado, os do cadastro a menos de 2 letras além do mais próximo.
+  // Entram na busca, mas um pagamento deles nunca é enviado: a decisão pergunta.
+  vizinhos: Fornecedor[];
   comoAchouFornecedor: "exato" | "aproximado" | "comeco" | "folha" | null;
   nomeCitado: string | null; // o nome com cara de empresa que o pedido cita, achado ou não no cadastro
   data: FiltroData | null;
@@ -23,6 +26,12 @@ export type PedidoExtraido = {
 
 /** Até quantas letras de diferença o nome citado aceita (D11, a calibrar nos 150). */
 export const LETRAS_DE_TOLERANCIA = 2;
+
+/**
+ * D21, margem (revisão de 11/12): o nome aproximado só aponta um fornecedor sem ambiguidade se o
+ * segundo mais próximo estiver pelo menos 2 letras além dele. Os que ficam mais perto são vizinhos.
+ */
+export const MARGEM_DO_NOME = 2;
 
 /** Um nome citado sem sufixo só vale como começo de nome do cadastro com pelo menos 5 letras (D21, trava de 11/12). */
 export const LETRAS_MINIMAS_DO_COMECO = 5;
@@ -37,9 +46,10 @@ const SUFIXOS = new Set(["ltda", "epp", "me", "sa"]);
  */
 export function extrairPedido(texto: string, dataPedido: string, fornecedores: readonly Fornecedor[]): PedidoExtraido {
   const simples = semAcento(texto).toLowerCase();
-  const { lista, como, nomeCitado } = acharFornecedor(texto, simples, fornecedores);
+  const { lista, vizinhos, como, nomeCitado } = acharFornecedor(texto, simples, fornecedores);
   return {
     fornecedores: lista,
+    vizinhos,
     comoAchouFornecedor: como,
     nomeCitado,
     data: extrairData(simples, dataPedido),
@@ -48,42 +58,57 @@ export function extrairPedido(texto: string, dataPedido: string, fornecedores: r
   };
 }
 
-function acharFornecedor(texto: string, simples: string, fornecedores: readonly Fornecedor[]) {
+type Achado = { lista: Fornecedor[]; vizinhos: Fornecedor[]; como: PedidoExtraido["comoAchouFornecedor"]; nomeCitado: string | null };
+
+function acharFornecedor(texto: string, simples: string, fornecedores: readonly Fornecedor[]): Achado {
   const normalizado = ` ${normalizarNome(texto) ?? ""} `;
 
-  if (/\bfolha\b/.test(simples)) {
-    const folha = fornecedores.filter((f) => f.nomeNormalizado.startsWith("folha de pagamento"));
-    return { lista: folha, como: folha.length ? ("folha" as const) : null, nomeCitado: "folha de pagamento" };
-  }
-
   // 1. O nome do cadastro aparece inteiro no texto: fica o mais longo (o sufixo distingue fornecedores).
+  //    Vem antes da palavra "folha": "folha" solta no texto de um pedido que cita outro fornecedor
+  //    pelo nome não transforma o pedido em pedido de folha.
   const exatos = fornecedores.filter((f) => f.nomeNormalizado && normalizado.includes(` ${f.nomeNormalizado} `));
   if (exatos.length) {
     const maior = Math.max(...exatos.map((f) => f.nomeNormalizado.length));
-    return { lista: exatos.filter((f) => f.nomeNormalizado.length === maior), como: "exato" as const, nomeCitado: exatos[0]?.nome ?? null };
+    return { lista: exatos.filter((f) => f.nomeNormalizado.length === maior), vizinhos: [], como: "exato", nomeCitado: exatos[0]?.nome ?? null };
   }
 
-  // 2. Erro de grafia: um trecho com cara de nome de empresa, comparado letra a letra com o cadastro.
+  // 2. A palavra "folha", sem o nome de outro fornecedor: a folha de pagamento (regra 1).
+  if (/\bfolha\b/.test(simples)) {
+    const folha = fornecedores.filter((f) => f.nomeNormalizado.startsWith("folha de pagamento"));
+    return { lista: folha, vizinhos: [], como: folha.length ? "folha" : null, nomeCitado: "folha de pagamento" };
+  }
+
+  // 3. Erro de grafia: um trecho com cara de nome de empresa, comparado letra a letra com o cadastro,
+  //    com os vizinhos da margem (D21).
   const trechos = trechosComSufixo(texto);
-  let melhor = LETRAS_DE_TOLERANCIA + 1;
-  let achados: Fornecedor[] = [];
-  for (const trecho of trechos) {
-    for (const f of fornecedores) {
-      const d = distancia(trecho, f.nomeNormalizado, melhor);
-      if (d < melhor) { melhor = d; achados = [f]; }
-      else if (d === melhor && !achados.includes(f)) achados.push(f);
-    }
-  }
-  if (melhor <= LETRAS_DE_TOLERANCIA) return { lista: achados, como: "aproximado" as const, nomeCitado: trechos[0] ?? null };
+  const proximos = fornecedoresProximos(trechos, fornecedores);
+  if (proximos) return { lista: proximos.maisProximos, vizinhos: proximos.vizinhos, como: "aproximado", nomeCitado: trechos[0] ?? null };
 
-  // 3. Nome sem sufixo ("da NuvemBR"): vale se for o começo, em palavras inteiras, de nomes do cadastro.
+  // 4. Nome sem sufixo ("da NuvemBR"): vale se for o começo, em palavras inteiras, de nomes do cadastro.
   //    Começo que serve para mais de um fornecedor fica com todos: a decisão pergunta, nunca escolhe um.
   const citados = trechosCitados(texto).filter((t) => t.replace(/[^a-z0-9]/g, "").length >= LETRAS_MINIMAS_DO_COMECO);
   for (const citado of citados) {
     const comecos = fornecedores.filter((f) => f.nomeNormalizado.startsWith(`${citado} `));
-    if (comecos.length) return { lista: comecos, como: "comeco" as const, nomeCitado: citado };
+    if (comecos.length) return { lista: comecos, vizinhos: [], como: "comeco", nomeCitado: citado };
   }
-  return { lista: [] as Fornecedor[], como: null, nomeCitado: trechos[0] ?? citados[0] ?? null };
+  return { lista: [], vizinhos: [], como: null, nomeCitado: trechos[0] ?? citados[0] ?? null };
+}
+
+/**
+ * Erro de grafia (D11, D21): os fornecedores mais próximos de algum dos nomes citados, até 2 letras
+ * de diferença, e os vizinhos, que ficam a menos de 2 letras além deles (margem). Null se nenhum couber.
+ * Exemplo: "Pomer Sistemas Ltda" está a 1 letra de "Pomar Sistemas Ltda" (o mais próximo) e a 2 de
+ * "Pombo Sistemas Ltda" (vizinho: só 1 letra além).
+ */
+function fornecedoresProximos(citados: readonly string[], fornecedores: readonly Fornecedor[]): { maisProximos: Fornecedor[]; vizinhos: Fornecedor[] } | null {
+  const limite = LETRAS_DE_TOLERANCIA + MARGEM_DO_NOME - 1;
+  const distancias = fornecedores.map((f) => Math.min(limite + 1, ...citados.map((c) => distancia(c, f.nomeNormalizado, limite))));
+  const menor = Math.min(limite + 1, ...distancias);
+  if (menor > LETRAS_DE_TOLERANCIA) return null;
+  return {
+    maisProximos: fornecedores.filter((_, i) => distancias[i] === menor),
+    vizinhos: fornecedores.filter((_, i) => (distancias[i] ?? limite + 1) > menor && (distancias[i] ?? limite + 1) < menor + MARGEM_DO_NOME),
+  };
 }
 
 /**
@@ -184,25 +209,21 @@ export function somarDias(data: string, dias: number): string {
 
 /**
  * Acha o fornecedor por um nome solto (o que a IA leu no pedido), com as mesmas regras do texto:
- * nome igual, até 2 letras de diferença no nome inteiro, ou começo com 5 letras ou mais.
+ * nome igual, até 2 letras de diferença no nome inteiro (com os vizinhos da margem, D21), ou começo
+ * com 5 letras ou mais.
  */
-export function acharFornecedorPorNome(nome: string, fornecedores: readonly Fornecedor[]): Pick<PedidoExtraido, "fornecedores" | "comoAchouFornecedor" | "nomeCitado"> {
+export function acharFornecedorPorNome(nome: string, fornecedores: readonly Fornecedor[]): Pick<PedidoExtraido, "fornecedores" | "vizinhos" | "comoAchouFornecedor" | "nomeCitado"> {
   const citado = normalizarNome(nome);
-  if (!citado) return { fornecedores: [], comoAchouFornecedor: null, nomeCitado: null };
+  if (!citado) return { fornecedores: [], vizinhos: [], comoAchouFornecedor: null, nomeCitado: null };
   const iguais = fornecedores.filter((f) => f.nomeNormalizado === citado);
-  if (iguais.length) return { fornecedores: iguais, comoAchouFornecedor: "exato", nomeCitado: citado };
-  let melhor = LETRAS_DE_TOLERANCIA + 1;
-  let achados: Fornecedor[] = [];
-  for (const f of fornecedores) {
-    const d = distancia(citado, f.nomeNormalizado, melhor);
-    if (d < melhor) { melhor = d; achados = [f]; } else if (d === melhor) achados.push(f);
-  }
-  if (melhor <= LETRAS_DE_TOLERANCIA) return { fornecedores: achados, comoAchouFornecedor: "aproximado", nomeCitado: citado };
+  if (iguais.length) return { fornecedores: iguais, vizinhos: [], comoAchouFornecedor: "exato", nomeCitado: citado };
+  const proximos = fornecedoresProximos([citado], fornecedores);
+  if (proximos) return { fornecedores: proximos.maisProximos, vizinhos: proximos.vizinhos, comoAchouFornecedor: "aproximado", nomeCitado: citado };
   if (citado.replace(/[^a-z0-9]/g, "").length >= LETRAS_MINIMAS_DO_COMECO) {
     const comecos = fornecedores.filter((f) => f.nomeNormalizado.startsWith(`${citado} `));
-    if (comecos.length) return { fornecedores: comecos, comoAchouFornecedor: "comeco", nomeCitado: citado };
+    if (comecos.length) return { fornecedores: comecos, vizinhos: [], comoAchouFornecedor: "comeco", nomeCitado: citado };
   }
-  return { fornecedores: [], comoAchouFornecedor: null, nomeCitado: citado };
+  return { fornecedores: [], vizinhos: [], comoAchouFornecedor: null, nomeCitado: citado };
 }
 
 /** Minúsculas e sem acento, a forma em que a data e o valor são lidos. */

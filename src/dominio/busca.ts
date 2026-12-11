@@ -49,11 +49,13 @@ type Avaliacao = "sim" | "nao" | "incerto";
 /**
  * Filtra os pagamentos que cabem no pedido e separa os certos dos incertos (D11, D18).
  * Cada informação do pedido é um filtro. Campo ilegível (null) em todas as vias deixa o
- * pagamento incerto, nunca descartado.
+ * pagamento incerto, nunca descartado. Os vizinhos do nome aproximado também entram (D21, margem):
+ * a decisão é que nunca envia um pagamento deles.
  */
 export function buscarPagamentos(indice: IndiceDePagamentos, pedido: PedidoExtraido, dataPedido: string): { certos: Pagamento[]; incertos: Pagamento[] } {
+  const fornecedores = [...pedido.fornecedores, ...pedido.vizinhos];
   const candidatos = new Set<Pagamento>(indice.semFornecedor);
-  for (const f of pedido.fornecedores) {
+  for (const f of fornecedores) {
     for (const p of (f.cnpj ? indice.porCnpj.get(f.cnpj) : undefined) ?? []) candidatos.add(p);
     for (const p of indice.porNome.get(f.nomeNormalizado) ?? []) candidatos.add(p);
   }
@@ -64,11 +66,16 @@ export function buscarPagamentos(indice: IndiceDePagamentos, pedido: PedidoExtra
     if (pedido.protocolo && p.protocolo !== null && p.protocolo !== pedido.protocolo) continue;
     // Pagamento sem protocolo, num pedido que cita o protocolo: não dá para saber se é ele (D18).
     const protocolo: Avaliacao = pedido.protocolo && p.protocolo === null ? "incerto" : "sim";
-    const avaliacoes = [protocolo, avaliarFornecedor(p, pedido.fornecedores), avaliarData(p, pedido.data, dataPedido), avaliarValor(p, pedido.valor)];
+    const avaliacoes = [protocolo, avaliarFornecedor(p, fornecedores), avaliarData(p, pedido.data, dataPedido), avaliarValor(p, pedido.valor)];
     if (avaliacoes.includes("nao")) continue;
     (avaliacoes.includes("incerto") ? incertos : certos).push(p);
   }
   return { certos, incertos };
+}
+
+/** O pagamento é, com certeza, de um destes fornecedores (pelo CNPJ ou, sem ele, pelo nome). */
+export function eDoFornecedor(p: Pagamento, fornecedores: readonly Fornecedor[]): boolean {
+  return fornecedores.length > 0 && avaliarFornecedor(p, fornecedores) === "sim";
 }
 
 /** O CNPJ manda; sem CNPJ legível, vale o nome (inteiro, ou o começo dele, cortado na largura fixa). */

@@ -8,13 +8,17 @@ export const AREAS_DA_FOLHA = ["RH", "Finanças"];
 
 export type Permissao =
   | { permitido: true; centroCusto: string; areaDona: string; folha: boolean; usouPadrao: boolean }
-  | { permitido: false; tipo: "folha" | "area" | "cc-inexistente" | "cc-desconhecido" | "cc-divergente"; motivo: string; centroCusto: string | null };
+  | { permitido: false; tipo: "folha" | "area" | "area-vazia" | "cc-inexistente" | "cc-desconhecido" | "cc-divergente"; motivo: string; centroCusto: string | null };
 
 /**
  * Confere se o solicitante pode receber o comprovante (regras 1 e 2, D15).
  * A área do solicitante vem sempre do cadastro (D3), nunca do texto do pedido.
  */
 export function conferirPermissao(p: Pagamento, solicitante: Solicitante, cadastro: Cadastro): Permissao {
+  // Área vazia nunca concede permissão: vazio igual a vazio não é a mesma área.
+  if (!mesmaArea(solicitante.area)) {
+    return { permitido: false, tipo: "area-vazia", centroCusto: null, motivo: "Solicitante sem área no cadastro; não há como conferir a permissão." };
+  }
   const codigos = [...new Set(p.registros.map((r) => r.centroCusto).filter((c): c is string => c !== null))];
   if (codigos.length > 1) {
     return { permitido: false, tipo: "cc-divergente", centroCusto: null, motivo: `As vias do pagamento trazem centros de custo diferentes (${codigos.join(", ")}); conferir.` };
@@ -32,6 +36,10 @@ export function conferirPermissao(p: Pagamento, solicitante: Solicitante, cadast
   const cc = cadastro.centrosDeCusto.find((c) => c.codigo === centroCusto);
   if (!cc) {
     return { permitido: false, tipo: "cc-inexistente", centroCusto, motivo: `Dado inconsistente: o centro de custo ${centroCusto} do comprovante não existe no cadastro.` };
+  }
+
+  if (!mesmaArea(cc.area)) {
+    return { permitido: false, tipo: "area-vazia", centroCusto, motivo: `Dado inconsistente: o centro de custo ${centroCusto} está sem área dona no cadastro.` };
   }
 
   const area = mesmaArea(solicitante.area);

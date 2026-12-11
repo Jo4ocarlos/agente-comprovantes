@@ -40,10 +40,10 @@ export const FOLHA_SETEMBRO = comprovante({
 });
 
 /** Roda extração e decisão de um pedido de e-mail (ou do Slack, com idSlack) contra os comprovantes dados. */
-export function decidirPedido(texto: string, quem: { email?: string; idSlack?: string }, comprovantes: Comprovante[], data = "2026-11-10"): Decisao {
+export function decidirPedido(texto: string, quem: { email?: string; idSlack?: string }, comprovantes: Comprovante[], data = "2026-11-10", cadastro = CADASTRO): Decisao {
   const pedido: Pedido = { id: "PED-TESTE", canal: quem.idSlack ? "slack" : "email", data, email: quem.email ?? null, idSlack: quem.idSlack ?? null, nome: "", texto };
   const indice = indexarPagamentos(agruparPagamentos(comprovantes));
-  return decidir(pedido, extrairPedido(texto, data, CADASTRO.fornecedores), CADASTRO, indice);
+  return decidir(pedido, extrairPedido(texto, data, cadastro.fornecedores), cadastro, indice);
 }
 
 export const ANA_MARKETING = { email: "ana.lima@empresa.example" };

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { extrairPedido, distancia } from "../../src/dominio/extracao.ts";
+import { acharFornecedorPorNome, extrairPedido, distancia } from "../../src/dominio/extracao.ts";
 import { CADASTRO } from "../ajuda/cenario.ts";
 
 const extrair = (texto: string, data = "2026-11-10") => extrairPedido(texto, data, CADASTRO.fornecedores);
@@ -69,5 +69,32 @@ describe("extrairPedido: valor e protocolo", () => {
   });
   test("V5: protocolo citado no texto é normalizado", () => {
     assert.equal(extrair("o PAG-2026-000123, por favor").protocolo, "PAG2026000123");
+  });
+});
+
+describe("Nome com erro de grafia: vizinhos da margem (D21, revisão de 11/12)", () => {
+  const POMAR = { nome: "Pomar Sistemas Ltda", nomeNormalizado: "pomar sistemas ltda", cnpj: "99000011000100", centroCustoPadrao: "CC-MKT-01" };
+  const POMBO = { nome: "Pombo Sistemas Ltda", nomeNormalizado: "pombo sistemas ltda", cnpj: "99000012000100", centroCustoPadrao: "CC-MKT-01" };
+  const LISTA = [...CADASTRO.fornecedores, POMAR, POMBO];
+
+  test("X10: nome a 1 letra de um fornecedor e a 2 de outro: o primeiro é o mais próximo, o segundo é vizinho", () => {
+    const e = extrairPedido("Comprovante da Pomer Sistemas Ltda, por favor.", "2026-11-10", LISTA);
+    assert.deepEqual(e.fornecedores.map((f) => f.nome), ["Pomar Sistemas Ltda"]);
+    assert.deepEqual(e.vizinhos.map((f) => f.nome), ["Pombo Sistemas Ltda"]);
+  });
+  test("X11: o segundo fornecedor a 2 letras ou mais além do mais próximo não é vizinho", () => {
+    // "Pomxr" está a 1 letra de "Pomar" e a 3 de "Lombo": 2 letras além do mais próximo.
+    const LOMBO = { ...POMBO, nome: "Lombo Sistemas Ltda", nomeNormalizado: "lombo sistemas ltda" };
+    const e = extrairPedido("Comprovante da Pomxr Sistemas Ltda.", "2026-11-10", [POMAR, LOMBO]);
+    assert.deepEqual(e.fornecedores.map((f) => f.nome), ["Pomar Sistemas Ltda"]);
+    assert.deepEqual(e.vizinhos, []);
+  });
+  test("X12: o nome lido pela IA passa pela mesma margem", () => {
+    const e = acharFornecedorPorNome("Pomer Sistemas Ltda", LISTA);
+    assert.deepEqual(e.fornecedores.map((f) => f.nome), ["Pomar Sistemas Ltda"]);
+    assert.deepEqual(e.vizinhos.map((f) => f.nome), ["Pombo Sistemas Ltda"]);
+  });
+  test("X13: nome exato não tem vizinhos", () => {
+    assert.deepEqual(extrairPedido("Comprovante da Pomar Sistemas Ltda.", "2026-11-10", LISTA).vizinhos, []);
   });
 });

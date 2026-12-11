@@ -1,8 +1,8 @@
 import type { Cadastro, Comprovante, Solicitante } from "./tipos.ts";
 import type { Pedido } from "./pedido.ts";
 import type { PedidoExtraido } from "./extracao.ts";
-import { buscarPagamentos, viaMaisRecente, type IndiceDePagamentos, type Pagamento } from "./busca.ts";
-import { conferirPermissao } from "./politica.ts";
+import { buscarPagamentos, eDoFornecedor, viaMaisRecente, type IndiceDePagamentos, type Pagamento } from "./busca.ts";
+import { conferirPermissao, type Permissao } from "./politica.ts";
 
 export type Acao = "enviar" | "pedir_informacao" | "escalar";
 
@@ -13,6 +13,7 @@ export type Decisao = {
   comprovante: Comprovante | null; // a via mais recente, quando há um pagamento escolhido
   solicitante: Solicitante | null;
   pergunta: string | null; // o que falta, quando pede informação
+  candidatos: Pagamento[]; // vários pagamentos possíveis: vão para a coluna protocolo (D9); vazio nos outros casos
 };
 
 /** Quem pediu é quem enviou (D3): e-mail no CSV e no e-mail, id de usuário no Slack. */
@@ -24,7 +25,8 @@ export function identificarSolicitante(pedido: Pedido, cadastro: Cadastro): Soli
 
 /**
  * Decide a ação de um pedido. Regra no código, sempre igual (D1):
- * filtrar e contar os pagamentos que sobram (D11), com os incertos de D18, e só então a permissão.
+ * filtrar e contar os pagamentos que sobram (D11), com os incertos de D18, e então a permissão:
+ * de um pagamento, antes de enviar; de vários, antes de perguntar (D24).
  */
 export function decidir(pedido: Pedido, extraido: PedidoExtraido, cadastro: Cadastro, indice: IndiceDePagamentos): Decisao {
   const d = decidirPelaRegra(pedido, extraido, cadastro, indice);
@@ -33,7 +35,7 @@ export function decidir(pedido: Pedido, extraido: PedidoExtraido, cadastro: Cada
 }
 
 function decidirPelaRegra(pedido: Pedido, extraido: PedidoExtraido, cadastro: Cadastro, indice: IndiceDePagamentos): Decisao {
-  const base = { pagamento: null, comprovante: null, pergunta: null };
+  const base = { pagamento: null, comprovante: null, pergunta: null, candidatos: [] };
   const solicitante = identificarSolicitante(pedido, cadastro);
   if (!solicitante) return { ...base, solicitante, acao: "escalar", motivo: "Solicitante não encontrado no cadastro; não há como conferir a permissão." };
 
@@ -64,17 +66,39 @@ function decidirPelaRegra(pedido: Pedido, extraido: PedidoExtraido, cadastro: Ca
     return { ...base, solicitante, acao: "escalar", motivo: "Comprovante com dado ilegível (data, valor ou fornecedor); o financeiro confere à mão (D18)." };
   }
   if (certos.length + incertos.length > 1) {
+    // D9: a coluna protocolo lista os candidatos legíveis, como no treino. Com menos de dois legíveis,
+    // entram também os de campo ilegível que fazem perguntar (D18). O pedido que só cita o fornecedor
+    // fica sem lista (seriam todos os pagamentos dele), também como no treino.
+    const candidatos = soFornecedor ? [] : certos.length > 1 ? certos : [...certos, ...incertos];
+    // Regras 1 e 2 antes da pergunta: perguntar a quem não pode ver nenhum dos candidatos
+    // confirmaria que eles existem. Com candidatos mistos, pergunta sem citar pagamento, e a
+    // resposta volta como um pedido novo, que passa de novo pela permissão.
+    const permissoes = [...certos, ...incertos].map((p) => conferirPermissao(p, solicitante, cadastro));
+    if (!permissoes.some((p) => p.permitido)) {
+      return { ...base, solicitante, candidatos, acao: "escalar", motivo: motivoSemPermissao(permissoes, solicitante) };
+    }
+    if (deNomeAmbiguo([...certos, ...incertos], extraido)) return { ...base, solicitante, candidatos, ...PERGUNTA_DO_NOME };
     const motivo = soFornecedor
       ? "Pedido só cita o fornecedor, que tem vários pagamentos; perguntar data ou valor."
       : "Dois pagamentos diferentes do mesmo fornecedor no período; perguntar data ou valor.";
     const pergunta = soFornecedor ? "a data e o valor do pagamento" : extraido.valor === null ? "o valor do pagamento" : "a data do pagamento";
-    return { ...base, solicitante, acao: "pedir_informacao", motivo, pergunta };
+    return { ...base, solicitante, candidatos, acao: "pedir_informacao", motivo, pergunta };
   }
 
   const pagamento = certos[0] as Pagamento;
   const comprovante = viaMaisRecente(pagamento);
   const permissao = conferirPermissao(pagamento, solicitante, cadastro);
   if (!permissao.permitido) return { ...base, solicitante, pagamento, comprovante, acao: "escalar", motivo: permissao.motivo };
+
+  // D21, travas do nome aproximado (revisão de 11/12), depois da permissão (D24). Margem: o pagamento
+  // que sobrou é de um vizinho, ou há empate entre os mais próximos. Confirmação: dados vagos.
+  if (deNomeAmbiguo([pagamento], extraido)) return { ...base, solicitante, ...PERGUNTA_DO_NOME };
+  if (extraido.comoAchouFornecedor === "aproximado" && !temProvaForte(extraido)) {
+    return {
+      ...base, solicitante, acao: "pedir_informacao", pergunta: extraido.valor === null ? "o valor do pagamento" : "a data do pagamento",
+      motivo: "Nome do fornecedor com erro de grafia e dados vagos (sem valor exato, data completa ou protocolo); perguntar antes de enviar.",
+    };
+  }
 
   const vias = new Set(pagamento.registros.map((r) => r.via ?? 1)).size > 1;
   const motivo = permissao.folha
@@ -85,6 +109,33 @@ function decidirPelaRegra(pedido: Pedido, extraido: PedidoExtraido, cadastro: Ca
         ? "Pagamento identificado apesar de erro de grafia ou valor aproximado; área dona."
         : "Pagamento único identificado; solicitante é da área dona do centro de custo.";
   return { ...base, solicitante, pagamento, comprovante, acao: "enviar", motivo: permissao.usouPadrao ? `${motivo} Centro de custo ausente: usado o padrão do fornecedor.` : motivo };
+}
+
+const PERGUNTA_DO_NOME = {
+  acao: "pedir_informacao",
+  pergunta: "o nome completo do fornecedor",
+  motivo: "O nome citado tem erro de grafia e fica perto de mais de um fornecedor do cadastro; perguntar o nome completo.",
+} as const;
+
+/**
+ * D21, margem: com nome aproximado, só um pagamento do fornecedor mais próximo pode ser enviado.
+ * Ambíguo quando os mais próximos empatam, ou quando algum dos pagamentos é de um vizinho.
+ */
+function deNomeAmbiguo(pagamentos: readonly Pagamento[], extraido: PedidoExtraido): boolean {
+  if (extraido.comoAchouFornecedor !== "aproximado") return false;
+  return extraido.fornecedores.length > 1 || pagamentos.some((p) => eDoFornecedor(p, extraido.vizinhos));
+}
+
+/** D21, confirmação: um campo exato (valor em centavos, data completa ou protocolo), ou dia e mês junto com o valor. */
+function temProvaForte(e: PedidoExtraido): boolean {
+  return e.valor?.tipo === "exato" || e.data?.tipo === "exata" || e.protocolo !== null || (e.data?.tipo === "dia-mes" && e.valor !== null);
+}
+
+/** Nenhum candidato pode ir ao solicitante: o motivo de cada um, se for o mesmo; senão, um resumo. */
+function motivoSemPermissao(permissoes: readonly Permissao[], solicitante: Solicitante): string {
+  const motivos = [...new Set(permissoes.map((p) => (p.permitido ? "" : p.motivo)))];
+  if (motivos.length === 1 && motivos[0]) return motivos[0];
+  return `Há ${permissoes.length} pagamentos possíveis e nenhum pode ser enviado à área ${solicitante.area}; escalar para o financeiro.`;
 }
 
 /**

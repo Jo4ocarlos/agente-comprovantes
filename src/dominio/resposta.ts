@@ -14,7 +14,8 @@ export function redigirResposta(d: Decisao): string {
     return `${ola} Segue o comprovante do pagamento a ${c.fornecedor ?? "fornecedor"}, de ${dataBr(c.data)}, no valor de ${reais(c.valor)}.${conta}`;
   }
   if (d.acao === "pedir_informacao") {
-    return `${ola} Encontramos mais de um pagamento que pode ser o do seu pedido. Pode informar ${d.pergunta ?? "a data ou o valor"}?`;
+    // Não diz quantos pagamentos há: um deles pode ser de outra área (regras 1 e 2).
+    return `${ola} Para localizarmos o comprovante certo, pode informar ${d.pergunta ?? "a data ou o valor do pagamento"}?`;
   }
   return `${ola} Recebemos o seu pedido e o encaminhamos ao time financeiro, que vai retornar em breve.`;
 }

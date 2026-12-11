@@ -49,6 +49,7 @@ export function combinarExtracao(regra: PedidoExtraido, ia: ExtracaoIa, dataPedi
   const fornecedor = regra.fornecedores.length === 0 && ia.fornecedor ? acharFornecedorPorNome(ia.fornecedor, fornecedores) : null;
   return {
     fornecedores: fornecedor?.fornecedores ?? regra.fornecedores,
+    vizinhos: fornecedor?.vizinhos ?? regra.vizinhos,
     comoAchouFornecedor: fornecedor ? fornecedor.comoAchouFornecedor : regra.comoAchouFornecedor,
     nomeCitado: regra.nomeCitado ?? fornecedor?.nomeCitado ?? null,
     data: regra.data ?? (ia.data ? extrairData(simplificar(ia.data), dataPedido) : null),
@@ -93,7 +94,8 @@ export const LINHAS_MAXIMAS_DA_RESPOSTA = 5;
  * Confere o rascunho que a IA escreveu. Inválido vira o texto-modelo (D10).
  * - até 5 linhas, sem sequência de 5 dígitos (regra 4);
  * - ao enviar: cita o fornecedor, a data e o valor, e nenhum outro valor ou data;
- * - ao perguntar ou escalar: nenhum valor, data ou anexo.
+ * - ao perguntar ou escalar: nenhum valor, data ou anexo, e sem dizer quantos pagamentos foram achados
+ *   (um deles pode ser de outra área: regras 1 e 2).
  */
 export function validarRascunho(texto: unknown, campos: CamposDaResposta): string | null {
   if (typeof texto !== "string") return null;
@@ -109,6 +111,7 @@ export function validarRascunho(texto: unknown, campos: CamposDaResposta): strin
     return t;
   }
   if (valores.length || datas.length || /anexo|segue o comprovante/i.test(t)) return null;
+  if (/mais de um pagamento|(v[aá]rios|dois|duas|alguns) pagamentos|pagamentos (encontrados|poss[ií]veis)/i.test(t)) return null;
   return t;
 }
 

@@ -23,6 +23,8 @@ const conjunto = (medicao ? separacao.medicao : separacao.desenvolvimento).filte
 const ACOES = ["enviar", "pedir_informacao", "escalar"];
 let tudoCerto = 0;
 let acaoCerta = 0;
+let linhaIgual = 0;
+const linhasDiferentes: string[] = [];
 const porAcao = new Map(ACOES.map((a) => [a, { total: 0, certos: 0, previstos: 0, previstosCertos: 0 }]));
 const matriz = new Map<string, number>();
 const porTipo = new Map<string, [number, number]>();
@@ -36,6 +38,9 @@ for (const g of conjunto) {
   const acertou = acao === g.acao && (g.acao !== "enviar" || (p?.["protocolo"] === g.protocolo && p?.["arquivo"] === g.arquivo));
   if (acao === g.acao) acaoCerta++;
   if (acertou) tudoCerto++;
+  // D9: a linha inteira, com protocolo e arquivo em todas as ações (os candidatos ao perguntar, o pagamento ao escalar).
+  const mesmaLinha = acao === g.acao && (p?.["protocolo"] ?? "") === g.protocolo && (p?.["arquivo"] ?? "") === g.arquivo;
+  if (mesmaLinha) linhaIgual++;
   const esperado = porAcao.get(g.acao);
   if (esperado) { esperado.total++; if (acertou) esperado.certos++; }
   const previsto = porAcao.get(acao);
@@ -47,11 +52,13 @@ for (const g of conjunto) {
   // O erro mais grave: enviar o que não devia ser enviado, ou o arquivo errado.
   if (acao === "enviar" && !acertou) indevidos.push(detalhe);
   if (!acertou) erros.push(detalhe);
+  else if (!mesmaLinha) linhasDiferentes.push(detalhe);
 }
 
 const pct = (n: number, d: number): string => (d ? `${((100 * n) / d).toFixed(1)}%` : "-");
 console.log(`Conjunto: ${medicao ? "medição" : "desenvolvimento"}, ${conjunto.length} pedidos (${opcoes.arquivo}).`);
 console.log(`Acerto (ação, e ao enviar também protocolo e arquivo): ${tudoCerto} de ${conjunto.length} (${pct(tudoCerto, conjunto.length)}). Só a ação: ${acaoCerta} (${pct(acaoCerta, conjunto.length)}).`);
+console.log(`Linha igual ao gabarito (ação, protocolo e arquivo, em todas as ações): ${linhaIgual} de ${conjunto.length} (${pct(linhaIgual, conjunto.length)}).`);
 console.log(`ENVIOS INDEVIDOS (enviou o que não devia ou o arquivo errado): ${indevidos.length}.`);
 console.log("\nPor ação     | esperados | certos | acerto | previstos | previstos certos (precisão)");
 for (const [acao, n] of porAcao) {
@@ -64,4 +71,5 @@ for (const [k, [c, t]] of [...porTipo].sort()) console.log(`  ${c}/${t}  ${k}`);
 if (!medicao) {
   if (indevidos.length) console.log(`\nEnvios indevidos:\n${indevidos.join("\n")}`);
   if (erros.length) console.log(`\nErros:\n${erros.join("\n")}`);
+  if (linhasDiferentes.length) console.log(`\nAção certa, protocolo ou arquivo diferente:\n${linhasDiferentes.join("\n")}`);
 }

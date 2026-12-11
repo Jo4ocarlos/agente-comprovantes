@@ -61,4 +61,14 @@ describe("validarRascunho: o rascunho da IA é conferido antes de usar", () => {
     const t = "Olá, Ana. Seu pedido foi encaminhado ao time financeiro, que vai retornar em breve.";
     assert.equal(validarRascunho(t, ESCALA), t);
   });
+  // Regras 1 e 2: um dos pagamentos achados pode ser de outra área; a pergunta não diz quantos há.
+  const PERGUNTA: CamposDaResposta = { ...ESCALA, acao: "pedir_informacao", o_que_perguntar: "a data do pagamento" };
+  test("W9: pergunta que diz quantos pagamentos foram achados: recusada", () => {
+    assert.equal(validarRascunho("Olá, Ana. Encontramos mais de um pagamento. Pode informar a data do pagamento?", PERGUNTA), null);
+    assert.equal(validarRascunho("Olá, Ana. Achamos dois pagamentos possíveis. Qual a data?", PERGUNTA), null);
+  });
+  test("W10: pergunta sem citar pagamento: aceita", () => {
+    const t = "Olá, Ana. Para localizarmos o comprovante certo, pode informar a data do pagamento?";
+    assert.equal(validarRascunho(t, PERGUNTA), t);
+  });
 });
