@@ -50,10 +50,12 @@ export function montarComprovante(
     bruto.dataNormalizada !== undefined
       ? conferir("data", bruto.data, bruto.dataNormalizada, "data ilegível ou fora da janela de anos")
       : conferir("data", bruto.data, normalizarData(bruto.data, janela), "data ilegível ou fora da janela de anos");
+  const centavos = bruto.valorEmCentavos !== undefined ? bruto.valorEmCentavos : normalizarValor(bruto.valor);
+  // R$ 0,00 não é pagamento: é o valor que falta, como o negativo (D17). Vira null, e o pagamento fica incerto (D18).
   const valor =
-    bruto.valorEmCentavos !== undefined
-      ? conferir("valor", bruto.valor, bruto.valorEmCentavos, "valor ilegível ou negativo")
-      : conferir("valor", bruto.valor, normalizarValor(bruto.valor), "valor ilegível ou negativo");
+    centavos === 0
+      ? conferir("valor", bruto.valor ?? "0", null, "valor zerado")
+      : conferir("valor", bruto.valor, centavos, "valor ilegível ou negativo");
   const cnpj = conferir("cnpj", bruto.cnpj, normalizarCnpj(bruto.cnpj), "CNPJ sem 14 dígitos");
   const fornecedorNormalizado = conferir("fornecedor", bruto.fornecedor, normalizarNome(bruto.fornecedor), "fornecedor em branco");
 

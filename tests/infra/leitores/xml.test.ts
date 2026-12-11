@@ -69,6 +69,15 @@ describe("lerXml", () => {
     assert.deepEqual(defeitos.map((d) => [d.campo, d.original]), [["valor", "-1.234,56"]]);
   });
 
+  // D17: R$ 0,00 não é pagamento; é valor que falta, como o negativo. Vira null e o pagamento fica incerto (D18).
+  test("X9: valor zerado vira null e defeito, no v1 e no v2", () => {
+    const v1 = V1.replace("R$ 5.956,42", "0,00");
+    const v2 = V2.replace('vlr="476.52"', 'vlr="0.00"');
+    const { comprovantes, defeitos } = lerXml(`${v1}\n${v2}`, "z.xml", JANELA);
+    assert.deepEqual(comprovantes.map((c) => c.valor), [null, null]);
+    assert.deepEqual(defeitos.map((d) => [d.campo, d.original, d.motivo]), [["valor", "0,00", "valor zerado"], ["valor", "0.00", "valor zerado"]]);
+  });
+
   test("X8: o defeito nunca traz a conta bancária (regra 4)", () => {
     const { defeitos } = lerXml(V1.replace("07-jan-2026", "09-xxx-2026"), "h.xml", JANELA);
     assert.ok(defeitos.every((d) => !d.original.includes("98765")));

@@ -73,4 +73,16 @@ describe("lerTxt", () => {
     assert.deepEqual(comprovantes.map((c) => c.valor), [null, null]);
     assert.deepEqual(defeitos.map((d) => d.campo), ["valor", "valor"]);
   });
+
+  // D17: R$ 0,00 não é pagamento; é valor que falta, como o negativo. Vira null e o pagamento fica incerto (D18).
+  test("T10: valor zerado vira null e defeito nos três layouts de TXT", () => {
+    const fixa = LINHA_FIXA.slice(0, 8) + "0000000000000" + LINHA_FIXA.slice(21);
+    const pv = `${CABECALHO}\n${LINHA_PV.replace("R$ 5.956,42", "R$ 0,00")}`;
+    const barra = LINHA_BARRA.replace("5956,42", "0.00");
+    for (const [texto, arquivo] of [[fixa, "z1.txt"], [pv, "z2.txt"], [barra, "z3.txt"]] as const) {
+      const { comprovantes, defeitos } = lerTxt(texto, arquivo, JANELA);
+      assert.equal(comprovantes[0]?.valor, null, arquivo);
+      assert.deepEqual(defeitos.map((d) => [d.campo, d.motivo]), [["valor", "valor zerado"]], arquivo);
+    }
+  });
 });

@@ -35,6 +35,20 @@ describe("lerExcel", () => {
     assert.deepEqual([c?.data, c?.valor, c?.via, c?.centroCusto, c?.fornecedor], ["2026-01-20", 595642, 2, "CC-RH-01", "Pioneira Sistemas S.A."]);
   });
 
+  // D17: R$ 0,00 não é pagamento; é valor que falta, como o negativo. Vira null e o pagamento fica incerto (D18).
+  test("E10: valor zerado, em texto ou em número, vira null e defeito", () => {
+    const planilha = criarXlsx({
+      "Jan-26": [
+        ["via", "tipo", "data_pgto", "vlr", "protocolo", "cc", "cnpj", "destino", "razao_social"],
+        ["1", "TED", 46042, "R$ 0,00", "PAG2026000456", "ccrh01", "99300586000100", "", "Pioneira Sistemas S.A."],
+        ["1", "TED", 46042, 0, "PAG2026000457", "ccrh01", "99300586000100", "", "Pioneira Sistemas S.A."],
+      ],
+    });
+    const { comprovantes, defeitos } = lerExcel(planilha, "z.xlsx", JANELA);
+    assert.deepEqual(comprovantes.map((c) => c.valor), [null, null]);
+    assert.deepEqual(defeitos.map((d) => [d.campo, d.motivo]), [["valor", "valor zerado"], ["valor", "valor zerado"]]);
+  });
+
   test("E8: aba auxiliar sem cabeçalho de comprovante é ignorada", () => {
     const planilha = criarXlsx({ aux: [["forma", "codigo"], ["Pix", "PIX"]] });
     assert.deepEqual(lerExcel(planilha, "c.xlsx", JANELA), { comprovantes: [], defeitos: [] });
