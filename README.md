@@ -19,9 +19,21 @@ npm test
 
 A base de dados não está neste repositório. Coloque o conteúdo de `base_candidato.zip` em `dados/` antes de rodar.
 
+Com a base em `dados/`:
+
+```
+npm run rodar                # decide os 8.000 pedidos e grava resultados/predicoes.csv
+npm run medir                # compara com o gabarito nos 150 de desenvolvimento, com a lista de erros
+npm run medir -- --medicao   # os 50 de medição, só com números (usar só no fim)
+npm run contar               # contagens de qualidade dos comprovantes
+```
+
 ## O que foi implementado
 
-_A preencher._
+- **Leitores** dos 6 layouts de comprovante (XML v1 e v2, TXT com `;`, com `|` e de largura fixa, Excel), do cadastro e dos 3 canais de pedido. Todos têm a mesma saída e nenhum usa dependência nova.
+- **Domínio** em funções puras: normalização, extração por regra, busca, política e decisão, e o texto-modelo da resposta.
+- **Linha de comando** que grava `resultados/predicoes.csv`, e um script de medição contra o gabarito.
+- **Primeira medição** nos 150 pedidos de desenvolvimento: 90,7% de acerto e nenhum envio indevido. A IA para as exceções ainda não entrou.
 
 ## Fora de escopo
 

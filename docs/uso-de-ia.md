@@ -60,3 +60,19 @@ Ferramentas usadas, principais pedidos e o que aceitei ou rejeitei.
 **Decisões que a IA tomou sozinha, pela regra do `CLAUDE.md`, e que eu revisei:** estão na D17 (janela de anos como parâmetro, negativo vira `null`, protocolo e CNPJ estritos, `&` mantido).
 
 **Dados que passaram pela IA:** os scripts de conferência mostraram só as formas dos campos (dígitos trocados por 9), contagens e campos sem conta bancária (data, valor, CNPJ fictício, nome, centro de custo, protocolo). Nenhuma conta bancária completa apareceu na saída.
+
+## 11/12/2026: leitores, primeiro `predicoes.csv` e medição nos 150
+
+**O que pedi:** que a IA escrevesse também os testes do `normalizarValor` e provasse que cada arquivo de teste confere o resultado, trocando de propósito um esperado e vendo o teste falhar. Depois, seguir o progresso na ordem (leitores, contagens, pedidos, busca e decisão), com prioridade para o caminho de ponta a ponta: o primeiro `predicoes.csv`, mesmo imperfeito, medido nos 150.
+
+**Respostas que dei às perguntas de 10/12:** CNPJ com a letra O continua `null`; um pagamento com campo ilegível continua candidato e impede o envio (D18).
+
+**O que a IA fez:** os leitores dos comprovantes, do cadastro e dos pedidos; a separação do treino; a extração, a busca, a política e a decisão por regra; o texto-modelo da resposta; a linha de comando que grava o `predicoes.csv` e o script de medição. Os testes são de dados sintéticos escritos à mão, e cada arquivo passou pela prova de falha.
+
+**Decisões que a IA tomou sozinha, pela regra do `CLAUDE.md`, para eu revisar:** D19 (leitores sem dependência, conta mascarada no leitor, reparo do `||`), D20 (como o treino é separado) e D21 (extração e busca por regra). Em todas, o caso de dúvida vai para `null` ou para escalar.
+
+**Feito fora da ordem combinada, para eu revisar:** pela prioridade do ponta a ponta, a IA escreveu os testes da política (`tests/dominio/decisao.test.ts`) sem me mostrar antes a lista de casos. Cada teste cita a regra que protege. Falta eu aprovar ou mudar algum caso.
+
+**Medição nos 150 (D14):** 136 certos (90,7%), nenhum envio indevido. 12 dos 14 erros vêm da D18. A IA testou duas variantes numa cópia fora do repositório, sem mudar a decisão: as duas dão 149 de 150, sem envio indevido. Ficou como pergunta para mim (ver "Em aberto" no `decisoes.md`).
+
+**Dados que passaram pela IA:** contagens; uma amostra de registro por família de arquivo, já com a conta reduzida aos 4 últimos dígitos; textos de pedidos fora dos 50 de medição; o gabarito dos 150 de desenvolvimento. Dos 50 de medição, só a contagem por tipo de motivo. Nenhuma conta bancária completa apareceu na saída.

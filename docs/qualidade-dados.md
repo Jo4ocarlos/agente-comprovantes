@@ -2,7 +2,7 @@
 
 Defeitos encontrados na base, como cada um foi tratado e o que foi sinalizado ou descartado.
 
-> Em construção. Os pedidos foram olhados numa amostra (11 do CSV, 16 do Slack e 5 e-mails). Nos comprovantes, os formatos de cada campo foram contados por script em 10/12, sem leitor ainda: as contagens por registro vêm com os leitores (passo 4 do progresso).
+> Em construção. Desde 11/12 as contagens dos comprovantes vêm dos leitores, registro a registro (`npm run contar`), e as dos pedidos vêm do leitor dos três canais.
 
 ## Pedidos
 
@@ -14,7 +14,9 @@ Defeitos encontrados na base, como cada um foi tratado e o que foi sinalizado ou
 | Slack | ID de usuário (ex.: `U005FICT05`) e nome | não traz |
 | E-mail | remetente (`From:`) | só na assinatura, que é texto livre |
 
-Tratamento previsto: a área sempre vem do cadastro de solicitantes (ver `decisoes.md`, D3).
+Tratamento: a área sempre vem do cadastro de solicitantes (ver `decisoes.md`, D3).
+
+**Conferido em 11/12 com o leitor de pedidos:** 8.000 pedidos (3.000 CSV, 3.000 Slack, 2.000 e-mails), 8.000 ids distintos, todos com o solicitante achado no cadastro pela identidade do canal. A coluna `area` do CSV bate com o cadastro nas 3.000 linhas; mesmo assim, não é usada. Os 2.000 e-mails são texto puro em UTF-8, sem codificação de transferência, com a data em -0300. Os pedidos vão de 02/11 a 27/11/2026.
 
 ### Modelos de frase
 
@@ -39,6 +41,8 @@ Tratamento previsto: a área sempre vem do cadastro de solicitantes (ver `deciso
 | Valor em vários formatos | "27.907,02", "R$ 2.289,30" | normalizar para número |
 | Valor aproximado | "uns R$ 15,4 mil", "cerca de R$ 8,3 mil" | buscar com tolerância |
 | Nome de fornecedor com erro | "Orbitl", "Lóts", "Litorl" | correspondência aproximada com o cadastro |
+| Empresa fora do cadastro e sem sufixo | "para a Sirius Comunicação? Foi em outubro." (cerca de 300 pedidos) | escalar: nenhum comprovante (regra 5). Hoje o motivo sai como "não foi possível interpretar"; a ação está certa |
+| Nome sem sufixo de empresa que existe | "Qual o comprovante da NuvemBR?" | hoje escala; pergunta em aberto no `decisoes.md` |
 | Data do pedido em três formatos | `2026-11-24 17:34`, timestamp Unix no Slack, data RFC 2822 no e-mail | converter tudo para o mesmo formato |
 
 ## Comprovantes
@@ -56,7 +60,7 @@ Defeitos vistos em amostras e nos formatos de cada campo. Falta comparar registr
 | Centro de custo ausente | XML v1: 147 sem a tag e 147 com a tag vazia; XML v2: 199 com a tag vazia | `null`; centro de custo padrão do fornecedor (regra 2, D15) |
 | Centro de custo fora do padrão | `CCMKT01`, `MKT-03`, `CCRH01`, `RH-03`, `cc-mkt-01` | normalizar para `CC-MKT-01` (`normalizarCentroCusto`) |
 | Centro de custo inexistente | `CC-FAC-99`, `CC-PRD-98`: 272 no XML v1 e 247 no v2, todos com número de 90 a 99 | escalar (D15) |
-| Pagamento sem protocolo | 175 nos XML, como um PIX da Trilha Gráfica EPP em `export_banco_003.xml` | `null`; a decidir |
+| Pagamento sem protocolo | 895 registros: 311 no XML, 287 no TXT e 297 no Excel | `null`; vira um pagamento sozinho na busca (D21) |
 | Mesmo pagamento em vários arquivos | via 1 em `CNAB_2001.txt`, 2ª via em `conciliacao_02.xlsx` | agrupar pelo protocolo (D11) |
 
 ### Defeitos encontrados em 10/12, ao escrever a normalização
@@ -85,6 +89,44 @@ Contagem por script nos arquivos, olhando só o campo em questão. O tratamento 
 Não é defeito, mas a normalização precisa aceitar: o RH tem área de duas letras (`CC-RH-01`); os meses abreviados vêm em português (`fev`, `abr`, `mai`, `ago`, `set`, `out`); os nomes têm `&` (7.990 nos XML) e pontos (`S.A.`, `Ltda.`); a largura fixa escreve o nome em maiúsculas, sem acento; o XML v1 traz o valor com atributo (`<valor moeda="BRL">`).
 
 **Divergências com a conferência manual de 10/12:** as datas dd/mm/aaaa (6.598) e dd/mm/aa (10.581) batem com o XML v1; somando XML v2, TXT e Excel, há mais. Na largura fixa, contei 118 valores em branco nas linhas completas, não 175; a diferença pode estar nas linhas cortadas. Fica para conferir com o leitor.
+
+## Contagens com os leitores (11/12)
+
+Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do Excel. Registraram 8.148 defeitos.
+
+| Contagem | XML | TXT | Excel | Total |
+|---|---|---|---|---|
+| Centro de custo ausente | 495 | 559 | 507 | 1.561 |
+| Centro de custo inexistente no cadastro | 519 | 493 | 474 | 1.486 |
+| Sem protocolo | 311 | 287 | 297 | 895 |
+| Sem data legível | 772 | 708 | 773 | 2.253 |
+| Sem valor legível | 519 | 563 | 527 | 1.609 |
+| Sem CNPJ legível | 1.013 | 1.034 | 1.094 | 3.141 |
+| Folha (CC-RH-02) | 0 | 2 | 2 | 4 |
+
+| Defeito registrado | Ocorrências | Tratamento |
+|---|---|---|
+| CNPJ em branco | 1.716 | `null`; o nome decide o fornecedor (D21) |
+| CNPJ sem 14 dígitos (inclui a letra O no lugar do zero) | 1.425 | `null` (D17) |
+| Data em branco | 1.204 | `null`; pagamento incerto na busca (D18) |
+| Valor em branco | 1.147 | `null`; pagamento incerto na busca (D18) |
+| Data ilegível ou fora da janela de anos | 1.049 | `null` (D17) |
+| Protocolo em branco | 886 | pagamento sozinho (D21) |
+| Valor ilegível ou negativo | 462 | `null` (D17) |
+| Linha de TXT delimitado com campos a mais ou a menos | 93 | não lida (D19) |
+| Separador duplicado depois da data no TXT com barra | 68 | corrigido e registrado (D19) |
+| Linha de largura fixa cortada | 68 | não lida (D19) |
+| Protocolo fora do formato | 9 | `null` (D17) |
+| Via ilegível | 9 | `null`; conta como 1ª via |
+| Arquivo fora de UTF-8 | 8 | lido como windows-1252 (D19) |
+| Registro de XML sem fechamento | 3 | não lido (D19) |
+| Fornecedor em branco | 1 | `null` |
+
+**Outros achados:**
+- **A folha tem só 4 registros**, de julho a outubro de 2026, com o fornecedor "Folha de pagamento - Colaboradores". Todo pedido de folha de outro mês escala por falta de comprovante (regra 5).
+- **Os pagamentos vão de 01/01 a 31/10/2026**, cerca de 15 mil por mês. Um pedido de "ontem" (feito em novembro) nunca acha pagamento e escala.
+- **1.838 protocolos têm mais de um registro** (as 500 segundas vias e cópias do mesmo pagamento em arquivos diferentes). Em só 1 deles o valor, a data ou o CNPJ diferem entre os registros.
+- **Valor em branco na largura fixa: o leitor confirma 118** nas linhas completas, como na conferência de 10/12. As 68 linhas cortadas não são lidas. A diferença para os 175 da contagem manual continua sem explicação.
 
 ## Cadastros
 

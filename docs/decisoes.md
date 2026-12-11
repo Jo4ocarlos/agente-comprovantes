@@ -202,9 +202,74 @@ Cada campo vira uma forma só, a mesma no comprovante, no pedido e no cadastro (
 **Conferido na base:** depois da normalização, os 1.805 nomes do cadastro continuam distintos, e todos os `null` dos XML caem nos defeitos listados no `qualidade-dados.md`.
 
 **Descartado:**
-- Converter a letra O em zero no CNPJ: seria um palpite num campo que decide o fornecedor (pergunta em aberto).
+- Converter a letra O em zero no CNPJ: seria um palpite num campo que decide o fornecedor. Confirmado pelo João em 11/12: fica `null`.
 - Tratar um código fora do padrão como ausente: daria o centro de custo padrão do fornecedor e poderia enviar o comprovante para a área errada.
 - Uma função de data com o ano 2026 fixo no código.
+
+## D18. Campo ilegível não tira o pagamento da busca
+
+Um pagamento com `null` num campo que o pedido usa para filtrar (data, valor, fornecedor) **continua candidato**: o filtro não pode descartá-lo, porque não sabe se ele cabe ou não no pedido. Se um candidato assim estiver entre os que sobraram, o pedido nunca vai para `enviar`.
+
+- Sobrou só o pagamento incerto: `escalar`, com o motivo "comprovante com dado ilegível". O financeiro confere à mão.
+- Sobrou um pagamento certo e um incerto: são dois pagamentos possíveis, então `pedir_informacao` (regra 3, D11).
+
+**Por quê:** se o filtro de data descartasse em silêncio um pagamento sem data, poderia sobrar um outro pagamento só, e o agente enviaria o comprovante errado com toda a confiança. Um campo ilegível é falta de informação do sistema, não prova de que o pagamento não é o pedido.
+
+**Descartado:** descartar o pagamento com campo `null` no filtro. É o comportamento mais simples de escrever e o mais perigoso.
+
+**Medido em 11/12 nos 150 (D14):** 12 dos 14 erros vêm desta regra. Em todos, o pedido traz o valor exato em centavos, que bate com um único pagamento legível, e o mesmo fornecedor tem outro pagamento com o valor ilegível. O gabarito envia (ou escala por permissão), e o agente pergunta. Uma variante está em discussão (ver "Em aberto"); a regra segue como está até o João decidir.
+
+## D19. Leitores dos comprovantes sem dependência nova
+
+Um leitor por layout, todos entregando o mesmo `Comprovante` (D13), escritos com o que o Node já tem.
+
+- **Excel:** o `.xlsx` é um zip de XMLs. O zip é aberto com o `zlib` do Node; as abas, os textos compartilhados e as células são lidos por expressão regular. O cabeçalho é a primeira linha com 5 ou mais nomes de coluna conhecidos (com sinônimos: `vlr`, `Valor (R$)`, `Dt. Pagamento`, `Razão Social`...). Aba sem esse cabeçalho (as 9 abas `aux`) é ignorada.
+- **XML:** lido registro por registro, com expressão regular tolerante, nos dois layouts. Um registro sem fechamento vira defeito e não engole o seguinte.
+- **TXT:** o layout sai do conteúdo da primeira linha (`;`, `|` ou largura fixa), não do nome do arquivo.
+- **A conta bancária é mascarada dentro do leitor.** O registro comum só tem os 4 últimos dígitos (`contaFinal`); a conta completa não sai da infra (regra 4). Código de barras (mais de 20 dígitos) vira `null`.
+- **Um só reparo automático:** `||` logo depois da data no TXT com barra (68 linhas), um campo vazio a mais que empurra os outros. É corrigido e registrado. Qualquer outra contagem de campos errada não é lida e vira defeito, sem a conta no texto.
+- Linhas de TOTAL e linhas em branco não são comprovantes. Arquivo fora de UTF-8 é lido como windows-1252 e registrado.
+
+**Por quê:** os defeitos da base pedem um leitor tolerante, que leia o que dá e registre o resto. Uma biblioteca de planilha e um parser de XML estrito resolveriam a parte fácil e travariam na difícil: o parser estrito recusa o arquivo inteiro por um registro sem fechamento.
+
+**Descartado:** SheetJS e fast-xml-parser (dependências novas, para o que cabe em cerca de 150 linhas); escolher o layout pelo nome do arquivo.
+
+**Conferido na base em 11/12:** 149.849 comprovantes lidos em cerca de 3 s, com 8.148 defeitos registrados (`qualidade-dados.md`).
+
+## D20. Como o treino é separado (implementa a D14)
+
+- **Tipo de motivo:** a ação e as três primeiras palavras do motivo. Dá 9 tipos ("enviar|Pagamento único identificado;", "escalar|Solicitante da área"...).
+- **Cotas:** cada tipo manda 1/4 dos casos para a medição, arredondado para baixo; as sobras vão para os tipos com maior fração até somar 50. Todo tipo com 2 casos ou mais aparece dos dois lados.
+- **Quem vai para cada lado:** a ordem dentro do tipo vem de um hash (FNV-1a) do id do pedido. Não há sorteio: a mesma entrada dá sempre a mesma separação, em qualquer máquina.
+- **Resultado:** 150 de desenvolvimento e 50 de medição. Os scripts de exploração tiram os 50 antes de olhar qualquer texto, e `npm run medir -- --medicao` só mostra números, sem listar pedido.
+
+**Descartado:** sorteio com semente (depende da implementação do gerador) e os primeiros ids de cada tipo (os ids podem ter ordem de geração).
+
+## D21. Extração e busca por regra: como ficou a primeira versão
+
+**Fornecedor (D2, D11):**
+1. O nome do cadastro aparece inteiro no texto, já normalizado. Se mais de um couber, fica o mais longo: o sufixo distingue fornecedores (D17).
+2. Senão, um trecho com cara de empresa (palavras com inicial maiúscula terminando em Ltda, EPP, ME ou S.A.) é comparado letra a letra com o cadastro. Aceita até **2 letras de diferença**; empate vira dois fornecedores possíveis.
+3. "Folha" aponta para o fornecedor da folha de pagamento.
+
+Sem nada disso, o pedido não tem fornecedor, e nada é inventado.
+
+**Data e valor:** datas pela D12; "ontem", "anteontem" e "hoje" a partir da data do pedido de cada canal. Valor exato em centavos. "Uns R$ 15,4 mil" vira uma faixa de uma unidade da última casa para cada lado (R$ 15.300 a R$ 15.500).
+
+**Busca:**
+- O CNPJ do comprovante manda. Sem CNPJ legível, vale o nome, inteiro ou pelo começo quando tem 30 letras ou mais (a largura fixa corta o nome em 40 caracteres).
+- **Registro sem protocolo é um pagamento sozinho:** não dá para saber de qual outro ele seria via. Se ele e outro pagamento couberem no pedido, são dois candidatos e o agente pergunta. Isso resolve o item "pagamentos sem protocolo" que estava em aberto.
+
+**Decisão:**
+- Solicitante fora do cadastro escala.
+- Vias do mesmo protocolo com centros de custo diferentes escalam.
+- Pedido sem fornecedor reconhecido e sem protocolo escala ("não foi possível interpretar"). Enquanto a IA das exceções não existe, a regra não tenta adivinhar (D10).
+
+**Saída (D9):** o protocolo sai no formato do gabarito (`PAG-2026-000123`). Protocolo e arquivo vão preenchidos ao enviar e também ao escalar por permissão, para o financeiro saber de que pagamento se trata. A resposta é um texto-modelo de até 5 linhas, com fornecedor, data, valor e só os 4 últimos dígitos da conta.
+
+**Tolerâncias a calibrar nos 150:** 2 letras no nome e a faixa do valor aproximado. Com elas, nenhum erro dos 150 vem de nome ou valor aproximado.
+
+**Descartado:** comparar o texto inteiro do pedido com os 1.805 nomes por distância (lento e com falso positivo em palavras comuns).
 
 ## Fora de escopo
 
@@ -213,5 +278,6 @@ Tela de pedidos e envio real por Slack ou e-mail. Ficam como proposta para produ
 ## Em aberto
 
 - Teto de gasto do modelo principal.
-- **Pagamentos sem protocolo:** 175 pagamentos dos XML não trazem protocolo. Sem ele, não dá para agrupar as vias (D11): decidir como identificá-los.
+- **Refinar a D18 (pergunta de 11/12):** quando o pedido traz o valor exato em centavos, ou o protocolo, e só um pagamento legível bate, o pagamento com campo ilegível deixaria de impedir o envio. Nos casos de prova fraca (só o mês, valor aproximado, só o fornecedor) a D18 continua igual. Nos 150, o acerto passa de 136 para 149, sem nenhum envio indevido.
+- **Nome sem sufixo (pergunta de 11/12):** "Qual o comprovante da NuvemBR?" não acha "NuvemBR Hospedagem Ltda", e o pedido escala quando o gabarito pergunta. Aceitar o nome que é o começo, em palavras inteiras, de um nome do cadastro pode levar a enviar.
 
