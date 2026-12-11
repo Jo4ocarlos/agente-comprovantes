@@ -23,7 +23,7 @@ function primeiroNome(nome: string | undefined): string {
   return (nome ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
-function dataBr(data: string | null): string {
+export function dataBr(data: string | null): string {
   if (!data) return "data não informada";
   const [a, m, d] = data.split("-");
   return `${d}/${m}/${a}`;

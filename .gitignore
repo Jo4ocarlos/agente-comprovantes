@@ -17,3 +17,6 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+
+# Cache das respostas da IA (pode conter trechos dos pedidos)
+.cache/
