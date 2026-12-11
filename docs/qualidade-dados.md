@@ -41,8 +41,9 @@ Tratamento: a área sempre vem do cadastro de solicitantes (ver `decisoes.md`, D
 | Valor em vários formatos | "27.907,02", "R$ 2.289,30" | normalizar para número |
 | Valor aproximado | "uns R$ 15,4 mil", "cerca de R$ 8,3 mil" | buscar com tolerância |
 | Nome de fornecedor com erro | "Orbitl", "Lóts", "Litorl" | correspondência aproximada com o cadastro |
-| Empresa fora do cadastro e sem sufixo | "para a Sirius Comunicação? Foi em outubro." (cerca de 300 pedidos) | escalar: nenhum comprovante (regra 5). Hoje o motivo sai como "não foi possível interpretar"; a ação está certa |
-| Nome sem sufixo de empresa que existe | "Qual o comprovante da NuvemBR?" | hoje escala; pergunta em aberto no `decisoes.md` |
+| Empresa fora do cadastro e sem sufixo | "para a Sirius Comunicação? Foi em outubro." (cerca de 300 pedidos) | escalar: nenhum comprovante correspondente (regra 5, D21) |
+| Nome sem sufixo de empresa que existe | "Qual o comprovante da NuvemBR?" | acha pelo começo do nome, com 5 letras ou mais; começo de mais de um fornecedor pergunta (D21) |
+| Nome curto demais | "comprovante do pagamento da Faro de abril" (4 pedidos, os únicos que a regra não lê) | vai para a IA (D22); "Faro" não está no cadastro: escala |
 | Data do pedido em três formatos | `2026-11-24 17:34`, timestamp Unix no Slack, data RFC 2822 no e-mail | converter tudo para o mesmo formato |
 
 ## Comprovantes

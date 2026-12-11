@@ -76,3 +76,46 @@ Ferramentas usadas, principais pedidos e o que aceitei ou rejeitei.
 **Medição nos 150 (D14):** 136 certos (90,7%), nenhum envio indevido. 12 dos 14 erros vêm da D18. A IA testou duas variantes numa cópia fora do repositório, sem mudar a decisão: as duas dão 149 de 150, sem envio indevido. Ficou como pergunta para mim (ver "Em aberto" no `decisoes.md`).
 
 **Dados que passaram pela IA:** contagens; uma amostra de registro por família de arquivo, já com a conta reduzida aos 4 últimos dígitos; textos de pedidos fora dos 50 de medição; o gabarito dos 150 de desenvolvimento. Dos 50 de medição, só a contagem por tipo de motivo. Nenhuma conta bancária completa apareceu na saída.
+
+## 11/12/2026 (tarde): decisões aprovadas e IA dentro do agente
+
+**Respostas que dei:**
+- Aprovei a variante B da D18.
+- Aprovei o nome pelo começo, com duas travas que eu acrescentei: começo de mais de um fornecedor pergunta, nunca escolhe; e mínimo de 5 letras.
+- Aprovei os 21 testes da política e pedi um teste de ponta a ponta da regra 4.
+- Aprovei os cinco commits e o push, feito com a conta Jo4ocarlos.
+
+**O que pedi:** a IA dentro do agente (a página pede "um agente com Inteligência Artificial"), seguindo a D10:
+- DeepSeek como principal, com o modo pensando desligado e saída em JSON;
+- Groq como reserva, só para a extração, com JSON estrito;
+- texto-modelo como último degrau dos rascunhos.
+
+Pedi também:
+- a prova da cascata com o cliente simulado e numa rodada real;
+- o `predicoes.csv` só com os 7.800;
+- a medição por ação;
+- o resumo de uma página das decisões, o mapa de pastas no README e o `custo.md`.
+
+**O que a IA fez:**
+- Leu a documentação oficial dos dois provedores antes de escrever o cliente: parâmetro do modo pensando, JSON estrito do Groq, `retry-after`, preços e horário de pico.
+- Escreveu o domínio da IA (o que entra, o que sai e a validação), o cliente, a cascata, o cache e o registro, com 36 testes novos e o cliente simulado.
+- Rodou de verdade: 20 pedidos dos 150 (US$ 0,0014), a cascata com o DeepSeek e a cascata com o DeepSeek forçado a falhar, em que o Groq respondeu.
+
+**Decisões que a IA tomou sozinha, para eu revisar:**
+- Os preços ficam no `.env`, como o nome do modelo.
+- Teto de gasto de US$ 2, por padrão.
+- Cache em `.cache/ia/`, fora do git.
+- Ao perguntar ou escalar, nenhum dado de pagamento vai ao modelo (D22).
+- O rascunho que cita outro valor ou outra data é recusado.
+- Pagamento sem protocolo passou a ser incerto num pedido com protocolo (D18).
+
+**Falhas que os testes pegaram:**
+- O teste I7 achou o caso do pagamento sem protocolo, que contava como certo.
+- A contagem dos pedidos não interpretados mostrou que "do fornecedor X" não era lido, porque a preposição anterior consumia o espaço.
+- As duas falhas foram corrigidas no código, sem mexer nos testes.
+
+**Dados que passaram pela IA:**
+- Para o DeepSeek e o Groq, só o texto de 4 pedidos, com números longos mascarados.
+- Para o DeepSeek, nos rascunhos de 24 pedidos: ação, primeiro nome e, nos envios, fornecedor, data, valor e os 4 últimos dígitos.
+- Para o assistente de programação: contagens, o registro das chamadas e 3 rascunhos de exemplo.
+- Nenhuma conta completa, nenhuma chave. O `.env` não foi lido nem impresso: só foi conferido que as quatro variáveis existem.

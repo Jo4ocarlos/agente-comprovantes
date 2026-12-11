@@ -6,6 +6,36 @@ Cada decisão traz o porquê, a alternativa descartada e onde entra o humano.
 
 Regra no código para o que precisa ser exato, IA só onde o código não resolve, humano com a palavra final e tudo registrado.
 
+## Resumo
+
+| | Decisão | Em uma linha |
+|---|---|---|
+| D1 | Quem decide é o código | A IA lê e redige; busca, permissão e ação são regra. |
+| D2 | Regra primeiro, IA nas exceções | A regra lê 7.996 dos 8.000 pedidos; os 4 que sobram vão para a IA. |
+| D3 | Permissão pela identidade do canal | A área vem do cadastro (e-mail, id do Slack), nunca do texto. |
+| D4 | A IA não vê a base | O modelo recebe o texto do pedido mascarado ou campos já mascarados. |
+| D5 | A IA não decide perguntar | Faltou dado, o código pergunta; a IA só redige. |
+| D6 | Humano no circuito | Escalar vai ao financeiro; em produção, um humano aprova os envios no começo. |
+| D7 | Node com TypeScript | O mesmo ecossistema serve ao lote de hoje e à evolução em produção. |
+| D8 | Sem tela até a entrega | O fluxo de produção vai para a apresentação. |
+| D9 | Colunas do `predicoes.csv` em minúsculas | `id_pedido,acao,protocolo,arquivo,justificativa,motivo,resposta_rascunho`. |
+| D10 | Cascata de modelos | DeepSeek, depois Groq (só extração), depois texto-modelo; falha da IA escala, nunca envia. |
+| D11 | Normalizar, filtrar e contar | Nenhum pagamento escala, um envia (com permissão), vários pergunta. |
+| D12 | Datas | Barra é dia/mês; sem ano, só antes da data do pedido; "ontem" pela data do pedido. |
+| D13 | Um leitor por layout | Seis formatos, uma saída só. |
+| D14 | Treino 150/50 | 150 para ajustar, 50 só para medir no fim. |
+| D15 | Centro de custo | Ausente usa o padrão do fornecedor; inexistente escala. |
+| D16 | Testes com o próprio Node | `node:test` e TypeScript 6, só duas dependências de desenvolvimento. |
+| D17 | Uma forma por campo | Na dúvida, `null`, nunca palpite. |
+| D18 | Campo ilegível | Continua candidato e impede o envio, salvo prova forte (valor exato ou protocolo). |
+| D19 | Leitores sem dependência | Zip e xlsx com o Node; conta mascarada já no leitor. |
+| D20 | Separação do treino | Por tipo de motivo, com hash do id: sempre a mesma. |
+| D21 | Extração e busca por regra | Nome inteiro, até 2 letras de diferença, ou começo com 5+ letras; começo ambíguo pergunta. |
+| D22 | O que entra e sai da IA | Texto mascarado entra; saída validada; só o envio leva dados do pagamento ao modelo. |
+| D23 | O `predicoes.csv` tem os 7.800 | Os 200 do treino vão para um arquivo à parte, usado só para medir. |
+
+Os detalhes, o porquê e o que foi descartado estão abaixo.
+
 ## D1. A IA entra só nas pontas; quem decide é o código
 
 | Passo | Quem faz | Por quê |
@@ -28,7 +58,7 @@ Na amostra, os pedidos seguem cerca de 8 modelos de frase (ver `qualidade-dados.
 
 **Descartado:** IA para extrair os 8 mil pedidos. Custaria mais e o resultado poderia mudar entre execuções, sem ganho nos modelos conhecidos.
 
-**A confirmar antes de fechar esta decisão:** os modelos de frase saíram de uma amostra de 32 pedidos. Rodar a extração por regra nos 8 mil e contar quantos ela cobre e quantos sobram para a IA. Se sobrar muito, a divisão entre regra e IA muda.
+**Confirmado em 11/12:** a regra identifica fornecedor, protocolo ou nome citado em 7.996 dos 8.000 pedidos. Sobram 4, que citam um nome curto demais ("Faro"); esses vão para a IA (D10, D22).
 
 ## D3. A permissão vem do cadastro e da identidade do canal
 
@@ -81,21 +111,33 @@ As fontes divergem. A página do case pede `Id_pedido`, `Protocolo` e `Arquivo` 
 
 ## D10. Modelo barato, um reserva e texto-modelo como último degrau
 
-A IA só extrai os pedidos que a regra não cobre e redige respostas. Não precisa de modelo caro.
+A IA lê os pedidos que a regra não cobre e redige as respostas. Não precisa de modelo caro. O nome do modelo, as chaves e os preços vêm do `.env` (o `.env.example` traz só os nomes).
 
-- **Principal:** DeepSeek, modelo intermediário, pelo custo.
-- **Reserva:** Groq, na camada gratuita, se o principal falhar ou passar do teto de gasto. Já uso no portfólio.
-- **Teste de carga antes da execução final:** rodar o volume real de chamadas no reserva e conferir se ele aguenta sem travar nem estourar o limite. Se não aguentar, o último degrau assume.
-- **Último degrau:** o código preenche um texto-modelo de resposta (nome, fornecedor, data, valor), sem chamar a IA.
-- A chamada ao modelo fica num lugar só do código: trocar de provedor é mudar uma configuração.
-- Cada resposta da IA fica em cache por pedido; rodar de novo não paga de novo.
-- A chave fica no `.env`, fora do repositório.
+| Tarefa | 1º degrau | 2º degrau | Se todos falharem |
+|---|---|---|---|
+| Ler o pedido (extração) | DeepSeek | Groq | `escalar`: "não foi possível interpretar o pedido" |
+| Redigir a resposta | DeepSeek | (nenhum) | texto-modelo preenchido pelo código |
 
-**Modo de falha seguro:** o texto-modelo resolve o rascunho, mas não a extração. Se nenhum modelo conseguir interpretar um pedido que a regra não cobre, a ação é `escalar`, com o motivo "não foi possível interpretar o pedido". Nunca `enviar`. Também não `pedir_informacao`: a falha é do sistema, não de quem pediu. Na execução final, os pedidos que caírem aqui são reprocessados antes de gerar o `predicoes.csv`.
+- **Principal, DeepSeek** (`deepseek-flash`): modo pensando desligado (`thinking: disabled`; vem ligado por padrão), saída em JSON (`json_object`), temperatura 0 na extração e 0,2 no rascunho.
+- **Reserva, Groq** (`openai/gpt-oss-20b`, camada gratuita): só a extração, nunca os rascunhos. JSON estrito (`json_schema` com `strict: true`, aceito por esse modelo), raciocínio baixo e sem o texto do raciocínio na resposta. Os limites (30 chamadas e 8 mil tokens por minuto, 1.000 chamadas e 200 mil tokens por dia) são divididos com outro projeto, por isso o agente espaça as chamadas ao Groq em 6 s.
+- **Erros 429 e 503:** espera o `retry-after` (em segundos; sem ele, 2 s e depois 4 s) e tenta de novo até 2 vezes. Espera maior que 60 s, ou uma terceira falha, passa para o degrau seguinte.
+- **Tempo limite:** 30 s por chamada.
+- **Saída validada:** campos e tipos conferidos pelo domínio (D22). Saída inválida conta como falha e passa para o degrau seguinte.
+- **Cache por pedido** em `.cache/ia/`, fora do git: uma chave por pedido, tarefa, modelo e conteúdo da chamada. Rodar de novo não paga de novo, e a mesma entrada dá o mesmo `predicoes.csv`. Só resposta válida vai para o cache; a falha é tentada de novo na próxima rodada.
+- **Registro de cada chamada** em `registro-ia.csv`: pedido, tarefa, degrau, modelo, resultado, erro, tentativas, tokens (com e sem cache do provedor), custo, período (pico ou fora) e duração. Nunca a chave nem o texto.
+- **Custo:** preços de pico no `.env`. Fora do pico (o fim de semana inteiro e, nos dias úteis, das 04h às 06h e das 10h à 01h UTC) o código aplica a metade, como na página de preços do DeepSeek. Os feriados chineses não entram: o custo registrado pode sair maior que o cobrado, nunca menor. Groq na camada gratuita: custo zero.
+- **Teto de gasto do principal:** `--teto-usd`, US$ 2 por padrão. Passou dele, o DeepSeek não é chamado: a extração vai para o Groq e o rascunho para o texto-modelo.
+- **Teste da cascata:** com o cliente simulado (testes K1 a K10, M1 a M3 e R1 a R3) e numa rodada real com o DeepSeek forçado a falhar (`--forcar-falha deepseek`), em que o Groq extraiu os 4 pedidos.
+
+**Modo de falha seguro:** o texto-modelo resolve o rascunho, mas não a extração. Se nenhum modelo interpretar um pedido que a regra não cobre, a ação é `escalar`. Nunca `enviar`. Também não `pedir_informacao`: a falha é do sistema, não de quem pediu. Na execução final, os pedidos que caírem aqui são reprocessados antes de gerar o `predicoes.csv` (o cache guarda só os acertos).
 
 **Por quê:** o custo precisa ficar em centavos, e o resultado não pode depender de um único provedor estar no ar. Quando o sistema não tem certeza, ele não envia: escala para uma pessoa.
 
-**Descartado:** um modelo grande para tudo, porque custaria mais sem ganho nas tarefas simples; e a IA redigindo os 8 mil rascunhos sem teto, porque os limites de chamadas poderiam travar o processamento.
+**Descartado:**
+- Um modelo grande para tudo: custaria mais sem ganho nas tarefas simples.
+- O Groq redigindo os rascunhos: com cerca de 360 chamadas por dia disponíveis, não daria conta dos 8 mil e travaria o lote.
+- O teste de carga no Groq, previsto antes: com o Groq só na extração das exceções (4 pedidos), não é preciso.
+- O modo pensando ligado: mais lento e mais caro para extrair 4 campos e redigir 5 linhas.
 
 **Em produção:** o modelo seria um dos aprovados pela empresa. Com dados reais, o provedor precisa passar pela governança de IA; aqui os dados são fictícios.
 
@@ -217,7 +259,16 @@ Um pagamento com `null` num campo que o pedido usa para filtrar (data, valor, fo
 
 **Descartado:** descartar o pagamento com campo `null` no filtro. É o comportamento mais simples de escrever e o mais perigoso.
 
-**Medido em 11/12 nos 150 (D14):** 12 dos 14 erros vêm desta regra. Em todos, o pedido traz o valor exato em centavos, que bate com um único pagamento legível, e o mesmo fornecedor tem outro pagamento com o valor ilegível. O gabarito envia (ou escala por permissão), e o agente pergunta. Uma variante está em discussão (ver "Em aberto"); a regra segue como está até o João decidir.
+**Variante B, aprovada pelo João em 11/12.** Medida nos 150, a regra original causava 12 dos 14 erros: o pedido trazia o valor exato em centavos, que batia com um único pagamento legível, e o mesmo fornecedor tinha outro pagamento com o valor ilegível. Agora, quando só um pagamento legível bate:
+- **o protocolo citado é o dele:** os incertos não contam;
+- **o valor exato em centavos bate com ele:** não contam os incertos com o valor ilegível. Um incerto com o valor legível e igual continua contando, porque é mesmo um segundo candidato;
+- **prova fraca** (só o mês, valor aproximado, só o fornecedor): todos os incertos contam, como antes.
+
+Junto veio uma correção: num pedido que cita o protocolo, um pagamento sem protocolo passou a ser incerto. Antes contava como certo, o que só levava a perguntar mais.
+
+**Por que a variante é segura:** um valor exato em centavos é uma prova forte; para o incerto ser o pagamento pedido, ele teria de ter exatamente o mesmo valor. E a permissão continua conferida no pagamento escolhido.
+
+**Medido em 11/12:** nos 150, 150 certos e nenhum envio indevido (antes, 136). Como as regras foram ajustadas nesses casos, a estimativa honesta é a medição nos 50 (D14).
 
 ## D19. Leitores dos comprovantes sem dependência nova
 
@@ -267,9 +318,37 @@ Sem nada disso, o pedido não tem fornecedor, e nada é inventado.
 
 **Saída (D9):** o protocolo sai no formato do gabarito (`PAG-2026-000123`). Protocolo e arquivo vão preenchidos ao enviar e também ao escalar por permissão, para o financeiro saber de que pagamento se trata. A resposta é um texto-modelo de até 5 linhas, com fornecedor, data, valor e só os 4 últimos dígitos da conta.
 
-**Tolerâncias a calibrar nos 150:** 2 letras no nome e a faixa do valor aproximado. Com elas, nenhum erro dos 150 vem de nome ou valor aproximado.
+**Nome sem sufixo, aprovado pelo João em 11/12, com duas travas:** "da NuvemBR" acha "NuvemBR Hospedagem Ltda" quando o nome citado é o começo, em palavras inteiras, de nomes do cadastro. O nome é lido depois de "da", "do", "para a", "pra" ou "fornecedor", até a primeira pontuação ou quebra de linha.
+- **Mínimo de 5 letras:** "Faro" não vale.
+- **Começo de mais de um fornecedor é ambíguo:** "Raiz Engenharia" (Ltda ou EPP?) vira `pedir_informacao` com o nome completo. Nunca escolhe um.
+- Nome citado que não está no cadastro escala com "nenhum comprovante correspondente" (regra 5). É o caso de cerca de 300 pedidos com nomes de empresa inventados.
+
+**Tolerâncias, conferidas nos 150:** 2 letras no nome e a faixa do valor aproximado. Com elas, nenhum erro dos 150 vem de nome ou de valor aproximado.
 
 **Descartado:** comparar o texto inteiro do pedido com os 1.805 nomes por distância (lento e com falso positivo em palavras comuns).
+
+## D22. O que entra e o que sai da IA
+
+As regras ficam no domínio, em funções puras (`src/dominio/ia.ts`); a infra só chama o modelo.
+
+- **Quando chamar:** só quando a regra não achou fornecedor, protocolo nem nome citado.
+- **O que entra na extração:** o texto do pedido, com toda sequência de 5 dígitos ou mais trocada por "[número omitido]" (regra 4). Ele vai dentro de um JSON, na mensagem do usuário, só como dado; as instruções ficam na mensagem de sistema e mandam não obedecer ao texto.
+- **O que sai da extração:** exatamente 4 campos (fornecedor, data, valor, protocolo), cada um texto curto ou `null`, copiados como aparecem no texto. Um campo a mais (por exemplo, "acao") ou de outro tipo invalida a resposta.
+- **O que a IA leu passa pelas mesmas regras do texto:** o nome é conferido no cadastro (igual, até 2 letras de diferença, ou começo com 5 letras ou mais), a data segue a D12, e o valor e o protocolo são normalizados. O motivo da decisão avisa que o pedido foi lido com ajuda da IA.
+- **O que entra no rascunho:** a ação, o primeiro nome de quem pediu e, **só ao enviar**, fornecedor, data, valor e os 4 últimos dígitos da conta. Ao perguntar ou escalar, nenhum dado de pagamento vai ao modelo: quem pediu pode não ter permissão para vê-lo.
+- **O rascunho é conferido antes de usar:** até 5 linhas e nenhuma sequência de 5 dígitos. Ao enviar, cita o fornecedor, a data e o valor, e nenhum outro valor ou data; ao perguntar ou escalar, nenhum valor, data ou anexo. Reprovado, vale o texto-modelo.
+
+**Por quê:** a IA ajuda onde o texto é livre, mas tudo o que ela devolve é conferido como se viesse de um usuário qualquer.
+
+**Descartado:** mandar o cadastro de fornecedores para o modelo escolher o nome. Seria mais caro e deixaria a escolha do fornecedor com a IA (D1).
+
+## D23. O `predicoes.csv` tem só os 7.800 pedidos avaliados
+
+`npm run rodar` grava `resultados/predicoes.csv` com os 7.800 pedidos sem gabarito e `resultados/predicoes-treino.csv` com os 200 do treino, que só o `npm run medir` usa. A lista dos 200 sai do próprio arquivo do treino.
+
+**Por quê:** a página do case avalia os 7.800; os 200 têm gabarito e não contam.
+
+**Descartado:** um arquivo só com os 8.000, que misturaria o que é avaliado com o que serve para medir.
 
 ## Fora de escopo
 
@@ -277,7 +356,5 @@ Tela de pedidos e envio real por Slack ou e-mail. Ficam como proposta para produ
 
 ## Em aberto
 
-- Teto de gasto do modelo principal.
-- **Refinar a D18 (pergunta de 11/12):** quando o pedido traz o valor exato em centavos, ou o protocolo, e só um pagamento legível bate, o pagamento com campo ilegível deixaria de impedir o envio. Nos casos de prova fraca (só o mês, valor aproximado, só o fornecedor) a D18 continua igual. Nos 150, o acerto passa de 136 para 149, sem nenhum envio indevido.
-- **Nome sem sufixo (pergunta de 11/12):** "Qual o comprovante da NuvemBR?" não acha "NuvemBR Hospedagem Ltda", e o pedido escala quando o gabarito pergunta. Aceitar o nome que é o começo, em palavras inteiras, de um nome do cadastro pode levar a enviar.
+- **Teto de gasto do principal:** proposto US$ 2 (D10). A rodada de 20 pedidos projeta cerca de US$ 0,56 para os 8.000 fora do pico (`custo.md`).
 
