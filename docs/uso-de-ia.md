@@ -157,3 +157,30 @@ Pedi também:
 - Escreveu 3 testes, um por formato, que falharam antes da correção; a correção ficou num lugar só (`montarComprovante`).
 
 **Decisão que a IA tomou sozinha, para eu revisar:** o valor zerado vira `null`, pela regra "na dúvida, `null`" (D17). A mudança só reduz envios.
+
+## 11/12/2026 (noite): revisão contra a página do case
+
+**O que pedi:** corrigir, com teste e medição, os pontos de uma revisão externa (colunas e protocolos candidatos do `predicoes.csv`, pergunta antes da permissão, tolerância do nome, "folha" no texto, área vazia, testes que faltavam, teto de gasto em paralelo, reprodutibilidade e documentos), ou trazer como pergunta o que não fechasse.
+
+**O que a IA fez:**
+- Mediu antes de mudar o código. Pergunta antes da permissão e "folha" com outro nome: 0 pedidos mudam nos 7.800 e nos 150 (as correções viram proteção). Tolerância do nome: as duas travas, ao pé da letra, erravam os 6 casos de grafia dos 150; trouxe como pergunta, com uma variante que muda 0 pedidos, e não mudou o código.
+- Reproduziu o formato do treino para os candidatos: conferido nos 150, a linha inteira passou de 131 para 147 iguais ao gabarito.
+- Escreveu 24 testes. Os que cobrem comportamento novo falharam no código anterior; os que cobrem comportamento que já existia foram provados quebrando o trecho de propósito numa cópia.
+- Nos 7.800, nenhuma ação mudou; 1.004 perguntas passaram a trazer a lista de candidatos.
+
+**Decisões que a IA tomou sozinha, para eu revisar:**
+- Com menos de dois candidatos legíveis, a lista também traz os de campo ilegível que fazem perguntar (35 pedidos). Sem isso, essas perguntas sairiam com um protocolo só.
+- O texto-modelo da pergunta deixou de dizer "encontramos mais de um pagamento", e o rascunho da IA que disser quantos pagamentos há é recusado.
+- No teto de gasto, a chamada sem resposta fica contada pelo pior custo, porque o provedor pode ter cobrado.
+- No relatório de qualidade, a coluna "Decisão provável" virou "Como o agente trata", com o que o agente faz de fato.
+
+**Na volta (item 4 e os 3 casos):** aprovei a variante das travas do nome e pedi para investigar os 3 casos dos 150 em que a linha não bate.
+- A IA implementou as travas (D21), com 15 testes. Cada trava tem um teste que falha quando ela é tirada do código. Nenhuma linha do `predicoes.csv` mudou, nos 7.800 e nos 200 do treino.
+- Nos 3 casos, conferiu os arquivos brutos: o protocolo ou a data estão em branco no original, e nenhum outro registro traz o pagamento. Registrado no `qualidade-dados.md`, com a prova; não havia defeito no agrupamento das vias.
+- Ao ler as linhas brutas de duas planilhas, a IA imprimiu no próprio terminal a coluna de dados bancários sem máscara (dados fictícios; nada foi gravado em arquivo). Depois disso, mascarou a coluna.
+
+**Decisões que a IA tomou sozinha, na volta:**
+- Empate entre os dois fornecedores mais próximos também pergunta o nome (não há empate na base).
+- O pagamento só do vizinho, de uma área que não é a de quem pediu, escala sem perguntar, como manda a D24.
+- Na confirmação, a pergunta pede o valor, se ele faltar; senão, a data.
+- O nome da aba das planilhas não vira data: em 8,8% dos registros, o mês da aba difere do da data.

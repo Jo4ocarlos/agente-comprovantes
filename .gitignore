@@ -20,3 +20,6 @@ Thumbs.db
 
 # Cache das respostas da IA (pode conter trechos dos pedidos)
 .cache/
+
+# Rodadas de teste do agente (saídas locais, fora da entrega)
+resultados/testes/

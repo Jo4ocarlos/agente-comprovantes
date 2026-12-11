@@ -2,36 +2,35 @@
 
 Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
 
-## Onde parei (11/12/2026, fim da tarde)
+## Onde parei (11/12/2026, noite)
 
-- Decisões de arquitetura: D1 a D23 em `decisoes.md`, com um resumo de uma linha por decisão no topo.
-- **Já no GitHub** (5 commits, até `ed26f7a`): leitores, normalização, contagens, separação do treino, extração, busca, política, decisão e a primeira versão do `predicoes.csv`.
-- **Feito depois do push, ainda sem commit:**
-  - D18, variante B, e o nome pelo começo, com as duas travas (5 letras; começo ambíguo pergunta);
-  - teste de ponta a ponta da regra 4;
-  - **IA no agente (D10, D22):** DeepSeek, depois Groq (só na extração), depois texto-modelo, com cache em `.cache/ia/`, tempo limite, `retry-after` e o registro de cada chamada em `registro-ia.csv`;
-  - `predicoes.csv` com os 7.800 e `predicoes-treino.csv` com os 200;
-  - `npm run medir` por ação, com os envios indevidos;
-  - README com o mapa de pastas, `custo.md` com o gasto e a projeção.
-- **Medição nos 150:** 150 certos, nenhum envio indevido (sem IA e com IA nos 20 testados).
+- Decisões de arquitetura: D1 a D24 em `decisoes.md`, com um resumo de uma linha por decisão no topo.
+- **Já no GitHub** (até `121f5d9`): leitores, normalização, contagens, separação do treino, extração, busca, política e decisão; D18 variante B e o nome pelo começo; a IA com cascata, cache e registro; o `predicoes.csv` dos 7.800 e a medição por ação; o valor zerado como ilegível; e os documentos.
 - **Rodadas reais:**
   - 20 pedidos: US$ 0,0014 e 20 rascunhos aceitos;
   - os 4 pedidos "Faro" pelo DeepSeek e depois com o DeepSeek forçado a falhar: o Groq extraiu os 4, e os 4 escalaram.
-- **Investigação dos 118 contra 175 (11/12, tarde):** encerrada; são 118. Na mesma investigação apareceram 323 comprovantes com valor zerado, que agora viram `null` (D17). 6 pedidos dos 7.800 deixam de enviar e passam a perguntar; nos 150, continua 150 de 150.
-- `npm test`: 255 testes passando.
+- **Investigação dos 118 contra 175:** encerrada; são 118. Na mesma investigação apareceram 323 comprovantes com valor zerado, que agora viram `null` (D17).
+- **Revisão do repositório contra a página do case (11/12, noite):**
+  - colunas iguais às do treino, sem a `justificativa` repetida, e os protocolos candidatos listados como no treino (D9);
+  - permissão conferida antes de perguntar: vários candidatos e nenhum da área de quem pediu escala (D24); a pergunta não diz quantos pagamentos há;
+  - "folha" só depois do nome exato (D21); área vazia nunca permite (D3);
+  - travas do nome aproximado, aprovadas pelo João (D21): vizinho a menos de 2 letras além do mais próximo pergunta; envio só com campo exato ou com dia e mês junto com o valor. 0 pedidos mudam;
+  - os 3 casos dos 150 em que a linha não bate: conferidos nos arquivos brutos, o campo está em branco no original e nenhum outro registro traz o pagamento (`qualidade-dados.md`);
+  - teto de gasto com reserva do pior caso, para as chamadas em paralelo (D10); reprodutibilidade com IA registrada na D10;
+  - `npm run medir` também confere a linha inteira (ação, protocolo e arquivo);
+  - README com a distribuição das ações, os pontos de intervenção humana, o fluxo em produção e a estimativa de horas.
+- **Medição nos 150 (sem IA):** 150 certos, nenhum envio indevido; a linha inteira bate em 147 (os 3 restantes não têm como bater, ver D9 e `qualidade-dados.md`).
+- **Nos 7.800:** nenhuma ação mudou com a revisão; 1.004 perguntas passaram a trazer a lista de candidatos. As travas do nome não mudaram nenhuma linha.
+- `npm test`: 294 testes passando.
 - Os 50 de medição não foram abertos.
 
 ## Próximos passos
 
-1. **João:**
-   - acrescentar ao `.env` os três preços do DeepSeek;
-   - anotar o saldo no painel;
-   - responder as perguntas do relatório de 11/12;
-   - aprovar os commits.
-2. **Execução final no sábado (fora do pico):** `npm run rodar` com IA nos 8.000. Anotar o saldo antes e depois e conferir com a soma do `registro-ia.csv`.
-3. Medir uma vez nos 50 (`npm run medir -- --medicao`) e registrar o resultado.
-4. Commitar o `predicoes.csv` final e o `registro-ia.csv`, se o João aprovar.
-5. Conferir o repositório (sem base, sem chaves, sem `.cache/`) e torná-lo público antes do prazo.
+1. **Execução final (fora do pico):** `npm run rodar` com IA nos 8.000. Saldo antes: US$ 9,77. Anotar o saldo depois e conferir com a soma do `registro-ia.csv`.
+2. Medir uma vez nos 50 (`npm run medir -- --medicao`) e registrar o resultado.
+3. Commitar o `predicoes.csv` final e o `registro-ia.csv`, se o João aprovar.
+4. Contar os pedidos que caem em centro de custo inexistente (D15, "A conferir").
+5. Conferir o histórico do repositório (sem base, sem chaves, sem `.cache/`) e torná-lo público antes do prazo.
 
 ## Em aberto
 

@@ -20,20 +20,20 @@ Tratamento: a área sempre vem do cadastro de solicitantes (ver `decisoes.md`, D
 
 ### Modelos de frase
 
-| Exemplo (resumido) | Traz | Decisão provável |
+| Exemplo (resumido) | Traz | Como o agente trata |
 |---|---|---|
 | "comprovante do pix para X do 16/10? O valor foi 27.907,02" | fornecedor, data, valor | buscar |
 | "pagamento de R$ 2.289,30 para a X, feito em 12/03" | fornecedor, data, valor | buscar |
 | "da X, de 2026-08-10, uns R$ 15,4 mil" | fornecedor, data, valor aproximado | buscar com tolerância |
-| "da X referente a julho" | fornecedor, mês | pode haver mais de um resultado |
+| "da X referente a julho" | fornecedor, mês | busca no mês; sobrando mais de um pagamento, pergunta (D11) |
 | "da X (R$ 3.644,26) para a prestação de contas" | fornecedor, valor | buscar |
 | "da X que saiu ontem" | fornecedor, data relativa | calcular a partir da data do pedido |
-| "Podem me mandar o comprovante da X?" | só fornecedor | provavelmente pedir informação |
+| "Podem me mandar o comprovante da X?" | só fornecedor | um pagamento só envia; vários, pergunta a data e o valor (regra 6) |
 | "do fornecedor X, é urgente" | só fornecedor | "urgente" não muda a regra |
 
 ### Defeitos
 
-| Defeito | Exemplo | Tratamento previsto |
+| Defeito | Exemplo | Tratamento aplicado |
 |---|---|---|
 | Data em vários formatos | "16/10", "1 de janeiro", "2026-01-01" | normalizar para ano-mês-dia |
 | Data sem ano | "21/04" (1.546 pedidos) | filtro de dia e mês (D12) |
@@ -48,9 +48,9 @@ Tratamento: a área sempre vem do cadastro de solicitantes (ver `decisoes.md`, D
 
 ## Comprovantes
 
-Defeitos vistos em amostras e nos formatos de cada campo. Falta comparar registro a registro com o dicionário de layouts (passo 3).
+Defeitos de formato, vistos em amostras e tratados nos leitores. As contagens, registro a registro, estão em "Contagens com os leitores".
 
-| Defeito | Exemplo | Tratamento previsto |
+| Defeito | Exemplo | Tratamento aplicado |
 |---|---|---|
 | Linhas de título antes do cabeçalho no Excel | "Relatório de pagamentos - janeiro/2026", "Gerado pela Tesouraria" | procurar a linha do cabeçalho pelos nomes das colunas |
 | Data do Excel como número de série | `46042` = 20/01/2026 | converter a partir da data base do Excel (`dataDeSerialExcel`) |
@@ -131,6 +131,25 @@ Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do
 - **1.838 protocolos têm mais de um registro** (as 500 segundas vias e cópias do mesmo pagamento em arquivos diferentes). Em só 1 deles o valor, a data ou o CNPJ diferem entre os registros.
 - **Valor em branco na largura fixa: são 118, e a divergência com os 175 da contagem manual foi encerrada em 11/12.** Das 14.936 linhas completas, 14.766 têm 13 dígitos, 118 estão em branco e 52 são negativas. As 68 linhas cortadas têm o valor preenchido: o corte leva o fim da linha, nunca o valor. Nenhuma forma de contar dá 175 na largura fixa (no texto cru, com as linhas cortadas, começando com espaço, zerados ou negativos). Na conferência de 10/12, 175 também era o número de pagamentos sem protocolo nos XML; pode ter sido uma troca de anotação.
 - **Valor zerado, achado na mesma investigação:** 323 comprovantes têm R$ 0,00, nos três formatos. Até 11/12 o leitor aceitava como um valor legível, e o pagamento saía da busca sempre que o pedido citava um valor. Agora vira `null` e o pagamento fica incerto (D17, D18), como o negativo. Efeito nos 7.950 pedidos fora da medição: 6 deixam de enviar e passam a perguntar, porque o pagamento zerado do mesmo fornecedor (em 4 deles, também sem data) pode ser o pedido. Nenhum envio novo; nos 150, continua 150 de 150.
+- **Três candidatos do treino que nenhum arquivo traz legíveis (conferido em 11/12).** Nos 150, a linha inteira bate com o gabarito em 147. Nos 3 que não batem, a ação está certa (`pedir_informacao`), mas a lista de protocolos do gabarito tem um candidato que o agente não lista. Em cada um, o pagamento existe num único registro, com o campo em branco no arquivo original:
+
+  | Pedido | Protocolo do gabarito | O registro, no arquivo bruto | O que o agente lista |
+  |---|---|---|---|
+  | PED-0622 | PAG-2026-070713 | `relatorio_tesouraria_12.xlsx`, aba `Mai-26''`, linha 570: a célula de ID está vazia. As linhas 569 e 571 têm PAG-2026-070710 e PAG-2026-070717. | os 3 de protocolo legível |
+  | PED-4179 | PAG-2026-130957 | `remessa_2509_2909.xml`, linha 1959: `<protocolo/>` vazio. | os 4 de protocolo legível |
+  | PED-6136 | PAG-2026-055161 | `Controle de pagamentos v10.xlsx`, aba `Abr-26`, linha 638: o protocolo está legível e a célula da data está vazia. | os 3 de data legível (D9: com dois ou mais legíveis, os de campo ilegível ficam fora) |
+
+  **Prova de que não são vias de outro registro:**
+  - Nenhum dos 149.849 comprovantes lidos tem os protocolos PAG-2026-070713 ou PAG-2026-130957.
+  - O PAG-2026-055161 aparece só na linha sem data.
+  - Os dígitos dos três protocolos (`070713`, `130957`, `055161`) foram procurados em todos os arquivos XML e TXT e em todas as células das 25 planilhas. Só aparece o `055161`, na mesma linha 638.
+  - Procurando pelo valor em centavos, qualquer fornecedor e qualquer protocolo:
+    - os valores de R$ 2.777,66 e de R$ 11.492,63 aparecem só no próprio registro;
+    - o de R$ 8.492,71 aparece também num pagamento de março de outro fornecedor, com outro protocolo.
+
+  Não há defeito no agrupamento das vias. O gabarito conhece esses protocolos porque foi gerado antes de a base receber os defeitos. **Como o agente trata:** lista só os candidatos que consegue ler. Os 3 casos continuam fora da linha inteira.
+
+  **O nome da aba não serve de data.** Nas planilhas, a aba tem o mês no nome ("Abr-26"), e a do PED-6136 diria abril. Mas, nos 49.235 registros de planilha com data legível, o mês da aba é diferente do mês da data em 4.325 (8,8%); por exemplo, a aba `Abr-26'` do mesmo arquivo tem pagamentos de 01/05/2026. O agente não usa o nome da aba como data (D18).
 
 ## Cadastros
 
@@ -139,4 +158,5 @@ Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do
 - **Fornecedores:** 1.805, com razão social, CNPJ formatado (`99.300.776/0001-00`) e centro de custo padrão. Nenhum CNPJ repetido ou malformado.
 - **Nomes que só mudam no sufixo:** "Alvorada Consultoria EPP", "Alvorada Consultoria Ltda" e "Alvorada Consultoria S.A." são três fornecedores, com centros de custo padrão diferentes (`CC-FIN-06`, `CC-FIN-06` e `CC-RH-04`). Por isso a normalização mantém o sufixo.
 - **Depois de normalizar os nomes:** os 1.805 continuam distintos. A normalização não junta dois fornecedores.
+- **Nomes a 2 letras de distância:** 88 pares de fornecedores (ex.: "Alvorada Telecom ME" e "Alvorada Telecom S.A."; "Araújo & Moura Comunicação S.A." e "Araújo & Souza Comunicação S.A."). Nenhum par a 1 letra. Com a tolerância de 2 letras no nome (D21), um erro de grafia pode cair perto de dois fornecedores. As travas de margem e de confirmação estão na D21: 25 pedidos dos 7.800 têm o nome perto de dois fornecedores, e nenhum muda de decisão.
 - **Áreas:** COM, FAC, FIN, JUR, MKT, PRD, RH e TEC. Só o RH tem duas letras.

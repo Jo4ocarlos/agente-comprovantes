@@ -24,7 +24,7 @@ Com a base em `dados/`:
 ```
 npm run rodar                # decide os 8.000 pedidos, com IA; grava resultados/predicoes.csv (os 7.800 avaliados)
 npm run rodar -- --sem-ia    # o mesmo, só com regras e texto-modelo, sem chamar nenhum modelo
-npm run medir                # compara com o gabarito nos 150 de desenvolvimento, com a lista de erros
+npm run medir                # compara com o gabarito nos 150 de desenvolvimento: acerto, linha inteira e a lista de erros
 npm run medir -- --medicao   # os 50 de medição, só com números (usar só no fim)
 npm run contar               # contagens de qualidade dos comprovantes
 ```
@@ -37,7 +37,7 @@ npm run contar               # contagens de qualidade dos comprovantes
 | Código de tratamento | `src/dominio/normalizacao/` (uma função por campo) e os leitores acima, que registram cada defeito. |
 | Agente | `src/dominio/`: extração, busca, política, decisão, resposta e as regras da IA (`ia.ts`). `src/infra/ia/`: o cliente dos modelos e a cascata. `src/entrada-saida/rodar.ts`: a linha de comando. |
 | Testes | `tests/`, com a mesma estrutura de `src/`. `npm test`; nenhum teste lê a base nem chama um modelo. |
-| Resultados | `resultados/predicoes.csv` (os 7.800 avaliados), `resultados/predicoes-treino.csv` (os 200 do treino, para medir) e `resultados/registro-ia.csv` (cada chamada de IA, com tokens e custo). |
+| Resultados | `resultados/predicoes.csv` (os 7.800 avaliados, com as colunas do treino: `id_pedido,acao,protocolo,arquivo,motivo,resposta_rascunho`; D9), `resultados/predicoes-treino.csv` (os 200 do treino, para medir) e `resultados/registro-ia.csv` (cada chamada de IA, com tokens e custo). |
 | Decisões, qualidade de dados, uso de IA e custo | `docs/` |
 
 ## O que foi implementado
@@ -45,7 +45,54 @@ npm run contar               # contagens de qualidade dos comprovantes
 - **Leitores** dos 6 layouts de comprovante (XML v1 e v2, TXT com `;`, com `|` e de largura fixa, Excel), do cadastro e dos 3 canais de pedido. Todos têm a mesma saída, e nenhum usa dependência nova.
 - **Domínio** em funções puras: normalização, extração por regra, busca, política e decisão, e o texto-modelo da resposta.
 - **IA nas pontas (D10, D22):** o DeepSeek lê os pedidos que a regra não cobre e redige as respostas. O Groq é o reserva da leitura, e o texto-modelo é o último degrau. A IA nunca decide a ação nem a permissão, e falha dela escala, nunca envia.
-- **Medição** nos 150 pedidos de desenvolvimento: 150 certos e nenhum envio indevido. Os 50 de medição ficam para o fim.
+- **Medição** nos 150 pedidos de desenvolvimento: 150 certos (a ação e, ao enviar, também o protocolo e o arquivo) e nenhum envio indevido. A linha inteira, com os protocolos candidatos das perguntas, bate em 147. Os 3 restantes têm um candidato sem protocolo ou sem data legível; conferido nos arquivos brutos, o campo está em branco no original (D9, `qualidade-dados.md`). Os 50 de medição ficam para o fim.
+- **Permissão antes da pergunta (D24):** com vários pagamentos possíveis e nenhum da área de quem pediu, o agente escala sem perguntar; a pergunta nunca diz quantos pagamentos há.
+- **Nome com erro de grafia (D21):** até 2 letras de diferença. Se outro fornecedor estiver a menos de 2 letras além do mais próximo, só um pagamento do mais próximo pode ser enviado; senão, o agente pergunta o nome completo. Com nome aproximado, só envia com um campo exato ou com dia e mês junto com o valor.
+
+## Resultado nos 7.800
+
+Distribuição das ações na rodada sem IA de 11/12, comparada com o gabarito dos 150 de desenvolvimento. A execução final com IA só pode mudar a ação dos 4 pedidos que vão para a extração.
+
+| Ação | 7.800 avaliados | % | 150 do treino (gabarito) | % |
+|---|---|---|---|---|
+| `enviar` | 3.862 | 49,5% | 75 | 50,0% |
+| `pedir_informacao` | 1.974 | 25,3% | 38 | 25,3% |
+| `escalar` | 1.964 | 25,2% | 37 | 24,7% |
+
+A distribuição dos 7.800 fica a menos de 1 ponto da do treino em cada ação.
+
+## Onde entra o humano
+
+- **Escalados:** vão ao time financeiro com o motivo, que separa dado com defeito (centro de custo inexistente, campo ilegível) de falha do agente (pedido que nem a IA conseguiu ler). D6, D10, D15.
+- **Perguntas:** quem pediu responde, e a resposta entra como um pedido novo, que passa de novo pela busca e pela permissão (D24).
+- **Envios:** em produção, no começo, uma pessoa aprova cada envio antes de sair. Conforme o acerto for comprovado, os casos de baixo risco (um pagamento só, área dona, prova forte) passam a sair sozinhos (D6).
+- **Rascunhos:** o texto da IA é conferido pelo código (D22) e, no começo, revisado junto com o envio.
+- **Cadastro:** a área de quem pede vem só do cadastro (D3). Um centro de custo inexistente ou uma área vazia escala, e quem corrige o cadastro é o financeiro: o agente nunca adivinha.
+
+## Em produção (D8)
+
+Fluxo: pedido (formulário, e-mail, Slack ou lote) → leitura (regra; IA nas exceções) → busca e permissão (código) → `enviar`, `pedir_informacao` ou `escalar` → rascunho (IA, conferido pelo código) → aprovação humana dos envios no começo → resposta.
+
+- Formulário guiado na origem (fornecedor, valor ou valor aproximado, data), com a identidade vinda do login, o que reduz os pedidos incompletos.
+- Envio em lote por CSV ou JSON.
+- Escuta da caixa de e-mail e do Slack, com a IA classificando se a mensagem é um pedido de comprovante.
+- O código decide, a IA redige e o financeiro recebe os escalados.
+
+## Estimativa de horas economizadas
+
+Hipóteses de operação, minhas:
+- **Volume:** 8.000 pedidos por mês, cerca de 400 por dia útil (os 8.000 da base caem em 20 dias úteis).
+- **Tempo manual:** 5 minutos por pedido completo e 10 por pedido com ida e volta ou sem comprovante.
+- **Economia contada só em `enviar` e `pedir_informacao`:** o escalado continua com uma pessoa.
+
+| Ação | Pedidos por mês | Minutos cada | Horas por mês |
+|---|---|---|---|
+| `enviar` | 3.962 | 5 | 330,2 |
+| `pedir_informacao` | 2.024 | 10 | 337,3 |
+| **Economia** | | | **667,5 (cerca de 33 h por dia útil)** |
+| `escalar` (continua manual) | 2.014 | 10 | 335,7 |
+
+As quantidades são as da rodada dos 8.000 pedidos da base. No começo, a aprovação humana dos envios (D6) consome parte dessa economia. O custo do modelo fica em `docs/custo.md`.
 
 ## Fora de escopo
 

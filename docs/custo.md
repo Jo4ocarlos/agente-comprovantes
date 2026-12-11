@@ -43,7 +43,7 @@ Rodadas de 11/12/2026, sexta-feira, por volta das 15h UTC (fora do pico):
 
 ## Em produção
 
-- **Volume:** os 8.000 pedidos da base cobrem de 02/11 a 27/11/2026 e caem em 20 dias úteis: cerca de 400 por dia útil, ou 8.000 por mês. É a mesma convenção da estimativa de horas economizadas.
+- **Volume:** os 8.000 pedidos da base cobrem de 02/11 a 27/11/2026 e caem em 20 dias úteis: cerca de 400 por dia útil, ou 8.000 por mês. É a mesma convenção da estimativa de horas economizadas, no README.
 - **Custo do modelo:** 8.000 rascunhos por mês dão de cerca de US$ 0,57 (fora do pico) a US$ 1,13 (no pico) por mês. A extração pela IA fica em cerca de 0,05% dos pedidos.
 - **O que já reduz o custo:** regra primeiro (a extração por regra é de graça); cache por pedido (rodar de novo não paga); cache de prefixo do provedor (a instrução de sistema é igual em todas as chamadas, e 2.176 dos 6.994 tokens de entrada da rodada de 20 vieram do cache, a 2% do preço); modo pensando desligado; e o texto-modelo como último degrau.
 - **O que pesa mais em produção não é o modelo:** é a revisão humana dos envios no começo (D6) e a aprovação do provedor pela governança de IA da empresa.

@@ -12,15 +12,15 @@ Regra no código para o que precisa ser exato, IA só onde o código não resolv
 |---|---|---|
 | D1 | Quem decide é o código | A IA lê e redige; busca, permissão e ação são regra. |
 | D2 | Regra primeiro, IA nas exceções | A regra lê 7.996 dos 8.000 pedidos; os 4 que sobram vão para a IA. |
-| D3 | Permissão pela identidade do canal | A área vem do cadastro (e-mail, id do Slack), nunca do texto. |
+| D3 | Permissão pela identidade do canal | A área vem do cadastro (e-mail, id do Slack), nunca do texto; área vazia nunca permite. |
 | D4 | A IA não vê a base | O modelo recebe o texto do pedido mascarado ou campos já mascarados. |
 | D5 | A IA não decide perguntar | Faltou dado, o código pergunta; a IA só redige. |
 | D6 | Humano no circuito | Escalar vai ao financeiro; em produção, um humano aprova os envios no começo. |
 | D7 | Node com TypeScript | O mesmo ecossistema serve ao lote de hoje e à evolução em produção. |
 | D8 | Sem tela até a entrega | O fluxo de produção vai para a apresentação. |
-| D9 | Colunas do `predicoes.csv` em minúsculas | `id_pedido,acao,protocolo,arquivo,justificativa,motivo,resposta_rascunho`. |
-| D10 | Cascata de modelos | DeepSeek, depois Groq (só extração), depois texto-modelo; falha da IA escala, nunca envia. |
-| D11 | Normalizar, filtrar e contar | Nenhum pagamento escala, um envia (com permissão), vários pergunta. |
+| D9 | Colunas do `predicoes.csv` iguais às do treino | `id_pedido,acao,protocolo,arquivo,motivo,resposta_rascunho`; vários candidatos saem listados com " \| ". |
+| D10 | Cascata de modelos | DeepSeek, depois Groq (só extração), depois texto-modelo; falha da IA escala, nunca envia; teto com reserva do pior caso. |
+| D11 | Normalizar, filtrar e contar | Nenhum pagamento escala, um envia (com permissão), vários pergunta (se algum for da área). |
 | D12 | Datas | Barra é dia/mês; sem ano, só antes da data do pedido; "ontem" pela data do pedido. |
 | D13 | Um leitor por layout | Seis formatos, uma saída só. |
 | D14 | Treino 150/50 | 150 para ajustar, 50 só para medir no fim. |
@@ -30,9 +30,10 @@ Regra no código para o que precisa ser exato, IA só onde o código não resolv
 | D18 | Campo ilegível | Continua candidato e impede o envio, salvo prova forte (valor exato ou protocolo). |
 | D19 | Leitores sem dependência | Zip e xlsx com o Node; conta mascarada já no leitor. |
 | D20 | Separação do treino | Por tipo de motivo, com hash do id: sempre a mesma. |
-| D21 | Extração e busca por regra | Nome inteiro, até 2 letras de diferença, ou começo com 5+ letras; começo ambíguo pergunta. |
+| D21 | Extração e busca por regra | Nome inteiro, "folha", até 2 letras de diferença, ou começo com 5+ letras; começo ambíguo pergunta. Nome aproximado: vizinho a menos de 2 letras pergunta; só envia com campo exato ou dia e mês com o valor. |
 | D22 | O que entra e sai da IA | Texto mascarado entra; saída validada; só o envio leva dados do pagamento ao modelo. |
 | D23 | O `predicoes.csv` tem os 7.800 | Os 200 do treino vão para um arquivo à parte, usado só para medir. |
+| D24 | Permissão antes da pergunta | Vários candidatos e nenhum da área de quem pediu: escala, sem perguntar. |
 
 Os detalhes, o porquê e o que foi descartado estão abaixo.
 
@@ -63,6 +64,8 @@ Na amostra, os pedidos seguem cerca de 8 modelos de frase (ver `qualidade-dados.
 ## D3. A permissão vem do cadastro e da identidade do canal
 
 Quem pediu é quem enviou: o remetente do e-mail, o usuário do Slack, o e-mail na linha do CSV. A área vem do cadastro de solicitantes, nunca do que a pessoa escreve (a assinatura do e-mail é texto livre).
+
+**Área vazia nunca concede permissão** (revisão de 11/12): solicitante sem área, ou centro de custo sem área dona no cadastro, escala. Vazio igual a vazio não é a mesma área. O cadastro de hoje não tem área vazia; a trava é uma proteção, com teste.
 
 **Descartado:** perguntar a área ou o cargo ao solicitante. Bastaria mentir para ganhar acesso.
 
@@ -97,17 +100,28 @@ O que o agente entrega é o `predicoes.csv` dos pedidos da base, e o tempo vai p
 
 **Descartado por agora:** construir a tela e o envio real. Não muda o acerto nos pedidos avaliados e tiraria tempo da leitura dos comprovantes.
 
-## D9. Colunas do `predicoes.csv` em minúsculas, no padrão dos dados
+## D9. Colunas do `predicoes.csv`: as do CSV de treino, na mesma ordem
 
-Cabeçalho: `id_pedido,acao,protocolo,arquivo,justificativa,motivo,resposta_rascunho`.
+Cabeçalho: `id_pedido,acao,protocolo,arquivo,motivo,resposta_rascunho`.
 
-As fontes divergem. A página do case pede `Id_pedido`, `Protocolo` e `Arquivo` com maiúscula, "conforme o padrão do CSV de treino". O README da base e o `respostas_treino.csv` usam tudo em minúsculas, e o treino chama a explicação de `motivo`. Sigo as duas fontes que vêm com os dados e o padrão comum em tecnologia: nomes em minúsculas.
+As fontes divergem. A página do case pede `Id_pedido`, `Protocolo` e `Arquivo` com maiúscula, "conforme o padrão do CSV de treino", e chama a explicação de justificativa. O README da base e o `respostas_treino.csv` usam tudo em minúsculas, e o treino chama a explicação de `motivo`. Sigo o arquivo de treino: os mesmos nomes, em minúsculas e na mesma ordem, com o rascunho no fim. Assim, a leitura por posição bate com a ordem da página, e a leitura por nome bate com o treino.
 
-- `justificativa` é a coluna pedida pela página; `motivo` repete o mesmo texto para casar com o CSV de treino.
-- `protocolo` e `arquivo` ficam vazios quando não há comprovante, como no treino.
-- Textos entre aspas e numa linha só, gravados por uma biblioteca de CSV, porque a justificativa e o rascunho têm vírgulas.
+**Protocolo e arquivo** (revisão de 11/12, conferida no treino):
+- **Pagamento identificado** (ao enviar e ao escalar por permissão): o protocolo e o arquivo da via mais recente.
+- **Vários pagamentos possíveis:** os protocolos candidatos, no formato do treino: em ordem crescente, separados por " | ", no máximo 6 e depois "...". O arquivo fica vazio.
+  - Entram os pagamentos legíveis. Com menos de dois legíveis, entram também os de campo ilegível que fazem o agente perguntar (D18).
+  - Pagamento sem protocolo legível não tem o que listar.
+- **Pedido que só cita o fornecedor:** vazio, como no treino (a lista seria todos os pagamentos dele).
+- **Sem comprovante:** vazio.
 
-**Descartado:** seguir as maiúsculas da página, que diverge das outras duas fontes. A divergência se resolve olhando os próprios dados.
+Textos entre aspas e numa linha só, gravados por uma biblioteca de CSV, porque o motivo e o rascunho têm vírgulas.
+
+**Conferido nos 150:** a linha inteira (ação, protocolo e arquivo) bate com o gabarito em 147. Os 3 que não batem não têm como bater: em 2, um dos candidatos está sem protocolo legível; no outro, um candidato tem a data ilegível, e o pedido cita só o mês. Conferido nos arquivos brutos em 11/12: os campos estão em branco no original, e nenhum outro registro traz esses pagamentos (`qualidade-dados.md`).
+
+**Descartado:**
+- Seguir as maiúsculas da página, que diverge das outras duas fontes.
+- Uma coluna `justificativa` repetindo o `motivo` (a versão até 11/12): mudava a ordem das colunas em relação ao treino.
+- Listar sempre também os candidatos de campo ilegível: nos 150, só 11 dos 19 casos bateriam com o gabarito, contra 16 listando só os legíveis.
 
 ## D10. Modelo barato, um reserva e texto-modelo como último degrau
 
@@ -124,9 +138,13 @@ A IA lê os pedidos que a regra não cobre e redige as respostas. Não precisa d
 - **Tempo limite:** 30 s por chamada.
 - **Saída validada:** campos e tipos conferidos pelo domínio (D22). Saída inválida conta como falha e passa para o degrau seguinte.
 - **Cache por pedido** em `.cache/ia/`, fora do git: uma chave por pedido, tarefa, modelo e conteúdo da chamada. Rodar de novo não paga de novo, e a mesma entrada dá o mesmo `predicoes.csv`. Só resposta válida vai para o cache; a falha é tentada de novo na próxima rodada.
+- **Reprodutibilidade:** sem IA (`--sem-ia`), a mesma entrada dá sempre o mesmo `predicoes.csv`. Com IA, o mesmo resultado depende do `.cache/`, que fica fora do git: sem ele, o modelo é chamado de novo e pode redigir outro rascunho ou, nos 4 pedidos que vão para a extração, ler outro campo. Por isso, o `predicoes.csv` final commitado é a referência da entrega.
 - **Registro de cada chamada** em `registro-ia.csv`: pedido, tarefa, degrau, modelo, resultado, erro, tentativas, tokens (com e sem cache do provedor), custo, período (pico ou fora) e duração. Nunca a chave nem o texto.
 - **Custo:** preços de pico no `.env`. Fora do pico (o fim de semana inteiro e, nos dias úteis, das 04h às 06h e das 10h à 01h UTC) o código aplica a metade, como na página de preços do DeepSeek. Os feriados chineses não entram: o custo registrado pode sair maior que o cobrado, nunca menor. Groq na camada gratuita: custo zero.
 - **Teto de gasto do principal:** `--teto-usd`, US$ 2 por padrão. Passou dele, o DeepSeek não é chamado: a extração vai para o Groq e o rascunho para o texto-modelo.
+  - **Reserva do pior caso** (revisão de 11/12): antes de cada chamada, o agente reserva o máximo que ela pode custar, com toda a entrada sem cache (contada em bytes, e cada token cobre pelo menos um byte) e a saída no limite de tokens, a preço de pico. A chamada só sai se o gasto, mais as reservas das chamadas no ar, mais a dela, couber no teto. Com 8 chamadas em paralelo, o gasto nunca passa do teto.
+  - Chamada sem resposta (tempo, rede) ou com resposta ilegível fica contada pelo pior custo, porque o provedor pode ter cobrado. Erro HTTP e limite (429, 503) devolvem a reserva.
+  - Testes K11 a K13. Antes, a conferência era só "gasto < teto", e as chamadas em paralelo passavam juntas com o gasto ainda em zero.
 - **Teste da cascata:** com o cliente simulado (testes K1 a K10, M1 a M3 e R1 a R3) e numa rodada real com o DeepSeek forçado a falhar (`--forcar-falha deepseek`), em que o Groq extraiu os 4 pedidos.
 
 **Modo de falha seguro:** o texto-modelo resolve o rascunho, mas não a extração. Se nenhum modelo interpretar um pedido que a regra não cobre, a ação é `escalar`. Nunca `enviar`. Também não `pedir_informacao`: a falha é do sistema, não de quem pediu. Na execução final, os pedidos que caírem aqui são reprocessados antes de gerar o `predicoes.csv` (o cache guarda só os acertos).
@@ -146,7 +164,7 @@ A IA lê os pedidos que a regra não cobre e redige as respostas. Não precisa d
 1. **Normalizar** comprovantes e pedido para o mesmo formato: protocolo sem hífen, nome sem acento e em minúsculas, valor em centavos, data em ano-mês-dia.
 2. **Agrupar as vias pelo protocolo.** O mesmo protocolo é um pagamento só (regra 3); o `arquivo` informado é o da via mais recente.
 3. **Filtrar** os pagamentos que cabem no pedido. Cada informação do pedido vira um filtro, com a sua tolerância: o nome aceita erro de digitação, o valor aproximado vira uma faixa e a data aceita dia e mês sem ano ou só o mês.
-4. **Contar os pagamentos que sobraram:** nenhum, `escalar`; exatamente um, conferir a permissão e `enviar`; mais de um, `pedir_informacao`.
+4. **Contar os pagamentos que sobraram:** nenhum, `escalar`; exatamente um, conferir a permissão e `enviar`; mais de um, conferir a permissão de cada um: se nenhum puder ir a quem pediu, `escalar`; senão, `pedir_informacao` (D24).
 
 Vias, erro de grafia, valor aproximado, data sem ano e pedido só com o fornecedor viram casos da mesma regra, sem um `if` para cada um. Um caso novo vira um filtro novo.
 
@@ -301,8 +319,8 @@ Um leitor por layout, todos entregando o mesmo `Comprovante` (D13), escritos com
 
 **Fornecedor (D2, D11):**
 1. O nome do cadastro aparece inteiro no texto, já normalizado. Se mais de um couber, fica o mais longo: o sufixo distingue fornecedores (D17).
-2. Senão, um trecho com cara de empresa (palavras com inicial maiúscula terminando em Ltda, EPP, ME ou S.A.) é comparado letra a letra com o cadastro. Aceita até **2 letras de diferença**; empate vira dois fornecedores possíveis.
-3. "Folha" aponta para o fornecedor da folha de pagamento.
+2. Senão, a palavra "folha" aponta para o fornecedor da folha de pagamento. Vem depois do nome exato (revisão de 11/12): "folha" solta no pedido que cita outro fornecedor pelo nome ("para a folha de custos do projeto") não transforma o pedido em pedido de folha. Nenhum pedido da base muda com essa ordem; a trava é uma proteção, com teste.
+3. Senão, um trecho com cara de empresa (palavras com inicial maiúscula terminando em Ltda, EPP, ME ou S.A.) é comparado letra a letra com o cadastro. Aceita até **2 letras de diferença**. Fica o fornecedor mais próximo, com as travas de margem e de confirmação (abaixo).
 
 Sem nada disso, o pedido não tem fornecedor, e nada é inventado.
 
@@ -317,7 +335,7 @@ Sem nada disso, o pedido não tem fornecedor, e nada é inventado.
 - Vias do mesmo protocolo com centros de custo diferentes escalam.
 - Pedido sem fornecedor reconhecido e sem protocolo escala ("não foi possível interpretar"). Enquanto a IA das exceções não existe, a regra não tenta adivinhar (D10).
 
-**Saída (D9):** o protocolo sai no formato do gabarito (`PAG-2026-000123`). Protocolo e arquivo vão preenchidos ao enviar e também ao escalar por permissão, para o financeiro saber de que pagamento se trata. A resposta é um texto-modelo de até 5 linhas, com fornecedor, data, valor e só os 4 últimos dígitos da conta.
+**Saída (D9):** o protocolo sai no formato do gabarito (`PAG-2026-000123`). Protocolo e arquivo vão preenchidos ao enviar e também ao escalar por permissão, para o financeiro saber de que pagamento se trata. Com vários candidatos, a coluna protocolo traz a lista deles. A resposta é um texto-modelo de até 5 linhas, com fornecedor, data, valor e só os 4 últimos dígitos da conta.
 
 **Nome sem sufixo, aprovado pelo João em 11/12, com duas travas:** "da NuvemBR" acha "NuvemBR Hospedagem Ltda" quando o nome citado é o começo, em palavras inteiras, de nomes do cadastro. O nome é lido depois de "da", "do", "para a", "pra" ou "fornecedor", até a primeira pontuação ou quebra de linha.
 - **Mínimo de 5 letras:** "Faro" não vale.
@@ -325,6 +343,23 @@ Sem nada disso, o pedido não tem fornecedor, e nada é inventado.
 - Nome citado que não está no cadastro escala com "nenhum comprovante correspondente" (regra 5). É o caso de cerca de 300 pedidos com nomes de empresa inventados.
 
 **Tolerâncias, conferidas nos 150:** 2 letras no nome e a faixa do valor aproximado. Com elas, nenhum erro dos 150 vem de nome ou de valor aproximado.
+
+**Travas do nome aproximado, aprovadas pelo João em 11/12 (revisão externa):** o cadastro tem **88 pares** de fornecedores a só 2 letras de distância (nenhum a 1), então um erro de grafia pode cair perto de dois deles.
+- **Margem:** os fornecedores a menos de 2 letras além do mais próximo são vizinhos ("Pomer" está a 1 letra de "Pomar" e a 2 de "Pombo"). Os vizinhos entram na busca, mas um pagamento deles nunca é enviado:
+  - pagamento só do mais próximo: envia;
+  - pagamento só do vizinho: pergunta o nome completo;
+  - pagamentos dos dois: pergunta o nome completo;
+  - empate entre os mais próximos: não há um mais próximo, e o agente pergunta.
+  A permissão vem antes da pergunta (D24): o pagamento do vizinho que não é da área de quem pediu escala.
+- **Confirmação:** com nome aproximado, só envia com um campo exato (valor em centavos, data completa ou protocolo) ou com dia e mês junto com o valor. Com menos (só o mês, só o valor aproximado, só o nome), pergunta o valor, se ele faltar; senão, a data.
+- **Medido:**
+  - **25 pedidos** dos 7.800 (e 1 dos 150, o PED-0602) têm o nome perto de dois fornecedores; em nenhum o vizinho tem um pagamento que caiba no pedido. Nenhum empate.
+  - Os 405 envios por nome aproximado (nos 7.800 e nos 150) citam o valor aproximado com dia e mês (265) ou com a data completa (140): todos passam na confirmação.
+  - **0 pedidos mudam**, nos 7.800 e nos 150: o `predicoes.csv` saiu idêntico, byte a byte.
+  - As travas são proteção, com testes (N1 a N11 e X10 a X13), cada um provado contra uma mutação do código.
+- **Descartado: as travas ao pé da letra.**
+  - A margem como condição para o nome valer (senão, pergunta) muda 25 pedidos e erra o PED-0602: o nome está a 1 letra do fornecedor certo e a 2 de outro, que não tem pagamento no pedido.
+  - O campo exato obrigatório muda 259 envios dos 7.800 e erra os 6 casos de grafia dos 150, que citam dia e mês com o valor aproximado.
 
 **Descartado:** comparar o texto inteiro do pedido com os 1.805 nomes por distância (lento e com falso positivo em palavras comuns).
 
@@ -337,7 +372,7 @@ As regras ficam no domínio, em funções puras (`src/dominio/ia.ts`); a infra s
 - **O que sai da extração:** exatamente 4 campos (fornecedor, data, valor, protocolo), cada um texto curto ou `null`, copiados como aparecem no texto. Um campo a mais (por exemplo, "acao") ou de outro tipo invalida a resposta.
 - **O que a IA leu passa pelas mesmas regras do texto:** o nome é conferido no cadastro (igual, até 2 letras de diferença, ou começo com 5 letras ou mais), a data segue a D12, e o valor e o protocolo são normalizados. O motivo da decisão avisa que o pedido foi lido com ajuda da IA.
 - **O que entra no rascunho:** a ação, o primeiro nome de quem pediu e, **só ao enviar**, fornecedor, data, valor e os 4 últimos dígitos da conta. Ao perguntar ou escalar, nenhum dado de pagamento vai ao modelo: quem pediu pode não ter permissão para vê-lo.
-- **O rascunho é conferido antes de usar:** até 5 linhas e nenhuma sequência de 5 dígitos. Ao enviar, cita o fornecedor, a data e o valor, e nenhum outro valor ou data; ao perguntar ou escalar, nenhum valor, data ou anexo. Reprovado, vale o texto-modelo.
+- **O rascunho é conferido antes de usar:** até 5 linhas e nenhuma sequência de 5 dígitos. Ao enviar, cita o fornecedor, a data e o valor, e nenhum outro valor ou data; ao perguntar ou escalar, nenhum valor, data ou anexo, e sem dizer quantos pagamentos foram achados (D24). Reprovado, vale o texto-modelo.
 
 **Por quê:** a IA ajuda onde o texto é livre, mas tudo o que ela devolve é conferido como se viesse de um usuário qualquer.
 
@@ -350,6 +385,21 @@ As regras ficam no domínio, em funções puras (`src/dominio/ia.ts`); a infra s
 **Por quê:** a página do case avalia os 7.800; os 200 têm gabarito e não contam.
 
 **Descartado:** um arquivo só com os 8.000, que misturaria o que é avaliado com o que serve para medir.
+
+## D24. A permissão vem antes da pergunta
+
+Com vários pagamentos possíveis, o agente confere a permissão de cada um antes de perguntar (revisão de 11/12, regras 1 e 2):
+
+- **Nenhum candidato pode ir a quem pediu:** `escalar`, sem perguntar. Perguntar a data ou o valor confirmaria, a quem não pode ver, que os pagamentos existem. Exemplo: o Marketing pedindo "a folha" sem data.
+- **Candidatos mistos** (algum da área de quem pediu): `pedir_informacao`, sem citar pagamento e sem dizer quantos foram achados. A resposta chega como um pedido novo e passa de novo pela permissão: se apontar o pagamento de outra área, escala.
+- **Motivo do escalonamento:** o da permissão, quando é o mesmo para todos os candidatos (por exemplo, "Folha: solicitante não é de RH ou Finanças."); senão, um resumo com o número de candidatos e a área de quem pediu. A coluna protocolo lista os candidatos, como ao perguntar (D9).
+- **Texto da pergunta:** "Encontramos mais de um pagamento que pode ser o do seu pedido" virou "Para localizarmos o comprovante certo, pode informar...". O rascunho da IA que disser quantos pagamentos há é recusado (D22).
+
+**Medido antes da mudança:** nenhum pedido dos 7.800 nem dos 150 cai no primeiro caso. A mudança é uma proteção, com testes (S1 a S7).
+
+**Por quê:** a pergunta também revela informação. As regras 1 e 2 valem para o que o agente diz, não só para o anexo.
+
+**Descartado:** perguntar primeiro e conferir a permissão só depois da resposta (a versão até 11/12).
 
 ## Fora de escopo
 
