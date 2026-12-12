@@ -33,9 +33,10 @@ npm run contar               # contagens de qualidade dos comprovantes
 
 | Item da página do case | Pasta |
 |---|---|
-| Dados de entrada | `dados/`, fora do git: a base vai aqui. Os leitores ficam em `src/infra/leitores/` (comprovantes, cadastro e pedidos) e `src/infra/arquivos/` (zip, xlsx, texto). |
-| Código de tratamento | `src/dominio/normalizacao/` (uma função por campo) e os leitores acima, que registram cada defeito. |
-| Agente | `src/dominio/`: extração, busca, política, decisão, resposta e as regras da IA (`ia.ts`). `src/infra/ia/`: o cliente dos modelos e a cascata. `src/entrada-saida/rodar.ts`: a linha de comando. |
+| Dados de entrada | `dados/`, fora do git: a base vai aqui. |
+| Código de tratamento | `src/tratamento/`: `arquivos/` (zip, xlsx, texto e CSV), `leitores/` (um leitor por layout de comprovante, o cadastro e os 3 canais de pedido, que registram cada defeito) e `normalizacao/` (uma função por campo). |
+| Agente | `src/agente/`: extração, busca, política, decisão, resposta e as regras da IA (`ia.ts`), em funções puras. `src/agente/ia/`: o cliente dos modelos e a cascata. |
+| Linha de comando | `src/comandos/`: `rodar.ts` (o lote), `medir.ts`, `contar-base.ts` e `separar-treino.ts`. Os tipos comuns ficam em `src/tipos.ts`. |
 | Testes | `tests/`, com a mesma estrutura de `src/`. `npm test`; nenhum teste lê a base nem chama um modelo. |
 | Resultados | `resultados/predicoes.csv` (os 7.800 avaliados, com as colunas do treino: `id_pedido,acao,protocolo,arquivo,motivo,resposta_rascunho`; D9), `resultados/predicoes-treino.csv` (os 200 do treino, para medir) e `resultados/registro-ia.csv` (cada chamada de IA, com tokens e custo). |
 | Decisões, qualidade de dados, uso de IA e custo | `docs/` |
@@ -43,7 +44,7 @@ npm run contar               # contagens de qualidade dos comprovantes
 ## O que foi implementado
 
 - **Leitores** dos 6 layouts de comprovante (XML v1 e v2, TXT com `;`, com `|` e de largura fixa, Excel), do cadastro e dos 3 canais de pedido. Todos têm a mesma saída, e nenhum usa dependência nova.
-- **Domínio** em funções puras: normalização, extração por regra, busca, política e decisão, e o texto-modelo da resposta.
+- **Normalização e decisão em funções puras** (não leem arquivo nem chamam a IA): normalização, extração por regra, busca, política e decisão, e o texto-modelo da resposta.
 - **IA nas pontas (D10, D22):** o DeepSeek lê os pedidos que a regra não cobre e redige as respostas. O Groq é o reserva da leitura, e o texto-modelo é o último degrau. A IA nunca decide a ação nem a permissão, e falha dela escala, nunca envia.
 - **Medição** nos 150 pedidos de desenvolvimento: 150 certos (a ação e, ao enviar, também o protocolo e o arquivo) e nenhum envio indevido. A linha inteira, com os protocolos candidatos das perguntas, bate em 147. Os 3 restantes têm um candidato sem protocolo ou sem data legível; conferido nos arquivos brutos, o campo está em branco no original (D9, `qualidade-dados.md`). Os 50 de medição ficam para o fim.
 - **Permissão antes da pergunta (D24):** com vários pagamentos possíveis e nenhum da área de quem pediu, o agente escala sem perguntar; a pergunta nunca diz quantos pagamentos há.

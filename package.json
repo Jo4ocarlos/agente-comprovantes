@@ -11,9 +11,9 @@
   "scripts": {
     "test": "tsc --noEmit && node --test \"tests/**/*.test.ts\"",
     "tipos": "tsc --noEmit",
-    "rodar": "node src/entrada-saida/rodar.ts",
-    "medir": "node src/entrada-saida/medir.ts",
-    "contar": "node src/entrada-saida/contar-base.ts"
+    "rodar": "node src/comandos/rodar.ts",
+    "medir": "node src/comandos/medir.ts",
+    "contar": "node src/comandos/contar-base.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

@@ -34,6 +34,7 @@ Regra no código para o que precisa ser exato, IA só onde o código não resolv
 | D22 | O que entra e sai da IA | Texto mascarado entra; saída validada; só o envio leva dados do pagamento ao modelo. |
 | D23 | O `predicoes.csv` tem os 7.800 | Os 200 do treino vão para um arquivo à parte, usado só para medir. |
 | D24 | Permissão antes da pergunta | Vários candidatos e nenhum da área de quem pediu: escala, sem perguntar. |
+| D25 | Pastas com os nomes da página | `src/tratamento/`, `src/agente/`, `src/comandos/`; mesma regra de dependências, saída idêntica. |
 
 Os detalhes, o porquê e o que foi descartado estão abaixo.
 
@@ -256,7 +257,7 @@ Cada campo vira uma forma só, a mesma no comprovante, no pedido e no cadastro (
 - **Largura fixa: só 13 dígitos.** Espaços no lugar dos zeros não aparecem na base e fogem do layout: `null`.
 - **Nome: o `&` fica**, com um espaço de cada lado. Cadastro, comprovantes e pedidos escrevem "&"; em nenhum pedido aparece "e" no lugar dele. Os pontos saem (`S.A.` vira `sa`); o hífen vira espaço.
 - **Campo ausente (`undefined`) é aceito por todas as funções** e vira `null`: uma linha cortada não pode derrubar a leitura.
-- **Conversões de um layout só ficam na infra, junto do leitor** (`dataDeSerialExcel`, `centavosDeLarguraFixa`), e as que valem para todos ficam no domínio (D13).
+- **Conversões de um layout só ficam junto do leitor** (`src/tratamento/leitores/`: `dataDeSerialExcel`, `centavosDeLarguraFixa`), e as que valem para todos ficam em `src/tratamento/normalizacao/` (D13).
 
 **Decididas por você em 10/12:** `"5.956"` é milhar; centro de custo fora do padrão volta como veio, para escalar (na dúvida, inexistente, nunca ausente); um dígito ganha o zero (`CC-MKT-1` vira `CC-MKT-01`); o sufixo da empresa fica para a busca. O cadastro confirma o último ponto: "Alvorada Consultoria EPP", "Ltda" e "S.A." são três fornecedores, com centros de custo padrão diferentes.
 
@@ -296,7 +297,7 @@ Um leitor por layout, todos entregando o mesmo `Comprovante` (D13), escritos com
 - **Excel:** o `.xlsx` é um zip de XMLs. O zip é aberto com o `zlib` do Node; as abas, os textos compartilhados e as células são lidos por expressão regular. O cabeçalho é a primeira linha com 5 ou mais nomes de coluna conhecidos (com sinônimos: `vlr`, `Valor (R$)`, `Dt. Pagamento`, `Razão Social`...). Aba sem esse cabeçalho (as 9 abas `aux`) é ignorada.
 - **XML:** lido registro por registro, com expressão regular tolerante, nos dois layouts. Um registro sem fechamento vira defeito e não engole o seguinte.
 - **TXT:** o layout sai do conteúdo da primeira linha (`;`, `|` ou largura fixa), não do nome do arquivo.
-- **A conta bancária é mascarada dentro do leitor.** O registro comum só tem os 4 últimos dígitos (`contaFinal`); a conta completa não sai da infra (regra 4). Código de barras (mais de 20 dígitos) vira `null`.
+- **A conta bancária é mascarada dentro do leitor.** O registro comum só tem os 4 últimos dígitos (`contaFinal`); a conta completa não sai do leitor (regra 4). Código de barras (mais de 20 dígitos) vira `null`.
 - **Um só reparo automático:** `||` logo depois da data no TXT com barra (68 linhas), um campo vazio a mais que empurra os outros. É corrigido e registrado. Qualquer outra contagem de campos errada não é lida e vira defeito, sem a conta no texto.
 - Linhas de TOTAL e linhas em branco não são comprovantes. Arquivo fora de UTF-8 é lido como windows-1252 e registrado.
 
@@ -365,7 +366,7 @@ Sem nada disso, o pedido não tem fornecedor, e nada é inventado.
 
 ## D22. O que entra e o que sai da IA
 
-As regras ficam no domínio, em funções puras (`src/dominio/ia.ts`); a infra só chama o modelo.
+As regras ficam em funções puras (`src/agente/ia.ts`); só o cliente em `src/agente/ia/` chama o modelo.
 
 - **Quando chamar:** só quando a regra não achou fornecedor, protocolo nem nome citado.
 - **O que entra na extração:** o texto do pedido, com toda sequência de 5 dígitos ou mais trocada por "[número omitido]" (regra 4). Ele vai dentro de um JSON, na mensagem do usuário, só como dado; as instruções ficam na mensagem de sistema e mandam não obedecer ao texto.
@@ -400,6 +401,26 @@ Com vários pagamentos possíveis, o agente confere a permissão de cada um ante
 **Por quê:** a pergunta também revela informação. As regras 1 e 2 valem para o que o agente diz, não só para o anexo.
 
 **Descartado:** perguntar primeiro e conferir a permissão só depois da resposta (a versão até 11/12).
+
+## D25. As pastas têm os nomes que a página do case pede
+
+A página pede "diretórios separados para dados de entrada, código de tratamento, agente, testes e resultados". As pastas eram `dominio`, `infra` e `entrada-saida`, ligadas aos nomes da página por uma tabela no README. Quem procurasse uma pasta `agente` ou `tratamento`, pessoa ou ferramenta, não acharia.
+
+| Pasta | O que tem | Antes |
+|---|---|---|
+| `dados/` | a base, fora do git | igual |
+| `src/tratamento/` | `arquivos/`, `leitores/` e `normalizacao/` | `infra/arquivos`, `infra/leitores`, `infra/csv.ts`, `dominio/normalizacao` |
+| `src/agente/` | extração, busca, política, decisão, resposta e as regras da IA; `ia/` com o cliente dos modelos | `dominio/*.ts`, `infra/ia` |
+| `src/comandos/` | a linha de comando (`rodar`, `medir`, `contar-base`, `separar-treino`) | `entrada-saida` |
+| `src/tipos.ts` | os tipos comuns ao tratamento e ao agente | `dominio/tipos.ts` |
+| `tests/` | a mesma estrutura de `src/` | igual |
+| `resultados/` | `predicoes.csv` e os registros | igual |
+
+**A regra das dependências continua a mesma:** a decisão e a normalização são funções puras e não importam os leitores, o cliente da IA, a linha de comando nem `node:`. Conferido por busca nos imports.
+
+**Como foi provado que nada mudou (12/12):** só arquivos movidos (`git mv`, o histórico de cada um continua ligado) e caminhos de import; nenhuma lógica. Antes e depois: `npm test` com os 294 testes e a conferência de tipos, e `npm run rodar -- --sem-ia` com o `predicoes.csv` e o `predicoes-treino.csv` idênticos byte a byte (mesmo SHA-256).
+
+**Descartado:** manter as pastas antigas com a tabela no README. A tabela só ajuda quem lê o README.
 
 ## Fora de escopo
 

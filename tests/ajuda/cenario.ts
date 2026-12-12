@@ -1,8 +1,8 @@
-import type { Cadastro, Comprovante } from "../../src/dominio/tipos.ts";
-import type { Pedido } from "../../src/dominio/pedido.ts";
-import { agruparPagamentos, indexarPagamentos } from "../../src/dominio/busca.ts";
-import { extrairPedido } from "../../src/dominio/extracao.ts";
-import { decidir, type Decisao } from "../../src/dominio/decisao.ts";
+import type { Cadastro, Comprovante } from "../../src/tipos.ts";
+import type { Pedido } from "../../src/agente/pedido.ts";
+import { agruparPagamentos, indexarPagamentos } from "../../src/agente/busca.ts";
+import { extrairPedido } from "../../src/agente/extracao.ts";
+import { decidir, type Decisao } from "../../src/agente/decisao.ts";
 
 /** Cadastro sintético, pequeno, com as situações da política. */
 export const CADASTRO: Cadastro = {
