@@ -25,7 +25,7 @@ Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
   - README com a distribuição das ações, os pontos de intervenção humana, o fluxo em produção e a estimativa de horas.
 - **Medição nos 150 (sem IA):** 150 certos, nenhum envio indevido; a linha inteira bate em 147 (os 3 restantes não têm como bater, ver D9 e `qualidade-dados.md`).
 - **Nos 7.800:** nenhuma ação mudou com a revisão; 1.004 perguntas passaram a trazer a lista de candidatos. As travas do nome não mudaram nenhuma linha.
-- `npm test`: 294 testes passando.
+- `npm test`: 296 testes passando (12/12, com o N4b e o N4c).
 - Os 50 de medição não foram abertos.
 
 ## Próximos passos

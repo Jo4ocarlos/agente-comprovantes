@@ -75,7 +75,8 @@ function decidirPelaRegra(pedido: Pedido, extraido: PedidoExtraido, cadastro: Ca
     // resposta volta como um pedido novo, que passa de novo pela permissão.
     const permissoes = [...certos, ...incertos].map((p) => conferirPermissao(p, solicitante, cadastro));
     if (!permissoes.some((p) => p.permitido)) {
-      return { ...base, solicitante, candidatos, acao: "escalar", motivo: motivoSemPermissao(permissoes, solicitante) };
+      const motivo = motivoSemPermissao(permissoes, solicitante) + avisoDoNomeParecido([...certos, ...incertos], extraido);
+      return { ...base, solicitante, candidatos, acao: "escalar", motivo };
     }
     if (deNomeAmbiguo([...certos, ...incertos], extraido)) return { ...base, solicitante, candidatos, ...PERGUNTA_DO_NOME };
     const motivo = soFornecedor
@@ -88,7 +89,9 @@ function decidirPelaRegra(pedido: Pedido, extraido: PedidoExtraido, cadastro: Ca
   const pagamento = certos[0] as Pagamento;
   const comprovante = viaMaisRecente(pagamento);
   const permissao = conferirPermissao(pagamento, solicitante, cadastro);
-  if (!permissao.permitido) return { ...base, solicitante, pagamento, comprovante, acao: "escalar", motivo: permissao.motivo };
+  if (!permissao.permitido) {
+    return { ...base, solicitante, pagamento, comprovante, acao: "escalar", motivo: permissao.motivo + avisoDoNomeParecido([pagamento], extraido) };
+  }
 
   // D21, travas do nome aproximado (revisão de 11/12), depois da permissão (D24). Margem: o pagamento
   // que sobrou é de um vizinho, ou há empate entre os mais próximos. Confirmação: dados vagos.
@@ -124,6 +127,20 @@ const PERGUNTA_DO_NOME = {
 function deNomeAmbiguo(pagamentos: readonly Pagamento[], extraido: PedidoExtraido): boolean {
   if (extraido.comoAchouFornecedor !== "aproximado") return false;
   return extraido.fornecedores.length > 1 || pagamentos.some((p) => eDoFornecedor(p, extraido.vizinhos));
+}
+
+/**
+ * D21, margem (revisão de 12/12): ao escalar com o pagamento de um vizinho, o motivo diz ao financeiro
+ * que o nome do pedido é aproximado e de qual fornecedor parecido é o pagamento. Vazio nos outros casos.
+ */
+function avisoDoNomeParecido(pagamentos: readonly Pagamento[], extraido: PedidoExtraido): string {
+  if (extraido.comoAchouFornecedor !== "aproximado") return "";
+  const parecidos = extraido.vizinhos.filter((v) => pagamentos.some((p) => eDoFornecedor(p, [v])));
+  if (!parecidos.length) return "";
+  const nomes = parecidos.map((v) => v.nome).join(", ");
+  return pagamentos.length === 1
+    ? ` O nome citado no pedido é aproximado, e o pagamento é de ${nomes}, fornecedor de nome parecido.`
+    : ` O nome citado no pedido é aproximado, e um dos pagamentos possíveis é de ${nomes}, fornecedor de nome parecido.`;
 }
 
 /** D21, confirmação: um campo exato (valor em centavos, data completa ou protocolo), ou dia e mês junto com o valor. */

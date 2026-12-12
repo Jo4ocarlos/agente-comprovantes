@@ -196,3 +196,9 @@ Pedi também:
 **Sugerido pela IA de discussão:** perguntar o valor nesses 59, pelo princípio "o campo em branco nunca é a ligação". Aceitei a ideia, mas pedi para medir antes de implementar.
 
 **Rejeitado:** a medição mostrou que a mudança trocaria 58 linhas provavelmente certas por linhas erradas. Ver D18.
+
+## 12/12/2026: os outros pontos da segunda revisão
+
+**O que pedi:** fechar a D15 com a contagem, citar a frase da página na D9, pôr o `--sem-ia` como primeiro comando do README e dar ao escalonamento com o pagamento do vizinho um motivo que diga isso (N4).
+
+**O que a IA fez:** a contagem da D15 deu 478 pedidos, não os 0 da revisão: o pagamento de centro de custo inexistente aparece entre os possíveis, mas nunca é o único que sobra. Nos testes N4, N4b e N4c, N4 e N4c falharam no código anterior, e o N4b falhou com o filtro do vizinho quebrado de propósito. Nenhuma linha do `predicoes.csv` mudou.

@@ -306,6 +306,26 @@ describe("Nome com erro de grafia: margem e confirmação (D21, revisão de 11/1
   test("N4: pagamento só do vizinho, de uma área que não é a de quem pediu: escala, sem perguntar (regra 2)", () => {
     const d = decidirPedido(POMER, TEO_TECH, [DA_POMBO], undefined, COM_VIZINHO);
     assert.equal(d.acao, "escalar");
+    // Revisão de 12/12: o financeiro precisa saber que o pagamento não é do nome que o pedido cita.
+    assert.equal(
+      d.motivo,
+      "Solicitante da área Tech; o centro de custo CC-MKT-01 pertence a Marketing. O nome citado no pedido é aproximado, e o pagamento é de Pombo Sistemas Ltda, fornecedor de nome parecido.",
+    );
+  });
+  // O aviso é só para o pagamento do vizinho: o do fornecedor mais próximo escala só pela permissão.
+  test("N4b: pagamento só do mais próximo, de outra área: escala sem o aviso de nome parecido", () => {
+    const d = decidirPedido(POMER, TEO_TECH, [DA_POMAR], undefined, COM_VIZINHO);
+    assert.equal(d.acao, "escalar");
+    assert.equal(d.motivo, "Solicitante da área Tech; o centro de custo CC-MKT-01 pertence a Marketing.");
+  });
+  // D24 com vários pagamentos possíveis, um deles do vizinho: escala, e o motivo avisa do nome parecido.
+  test("N4c: pagamentos do mais próximo e do vizinho, ambos de outra área: escala com o aviso de nome parecido", () => {
+    const d = decidirPedido(POMER, TEO_TECH, [DA_POMAR, DA_POMBO], undefined, COM_VIZINHO);
+    assert.equal(d.acao, "escalar");
+    assert.equal(
+      d.motivo,
+      "Solicitante da área Tech; o centro de custo CC-MKT-01 pertence a Marketing. O nome citado no pedido é aproximado, e um dos pagamentos possíveis é de Pombo Sistemas Ltda, fornecedor de nome parecido.",
+    );
   });
   // Empate: dois fornecedores à mesma distância do nome citado; não há um mais próximo.
   test("N5: nome a 1 letra de dois fornecedores, pagamento de um só deles: pergunta o nome", () => {

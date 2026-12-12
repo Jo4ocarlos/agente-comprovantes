@@ -369,7 +369,7 @@ Sem nada disso, o pedido não tem fornecedor, e nada é inventado.
   - pagamento só do vizinho: pergunta o nome completo;
   - pagamentos dos dois: pergunta o nome completo;
   - empate entre os mais próximos: não há um mais próximo, e o agente pergunta.
-  A permissão vem antes da pergunta (D24): o pagamento do vizinho que não é da área de quem pediu escala.
+  A permissão vem antes da pergunta (D24): o pagamento do vizinho que não é da área de quem pediu escala. Desde 12/12, o motivo desse escalonamento diz que o nome do pedido é aproximado e de qual fornecedor parecido é o pagamento, para o financeiro não procurar o pagamento no fornecedor errado (testes N4, N4b e N4c). Nenhum pedido dos 7.800 e dos 150 cai nesse caso.
 - **Confirmação:** com nome aproximado, só envia com um campo exato (valor em centavos, data completa ou protocolo) ou com dia e mês junto com o valor. Com menos (só o mês, só o valor aproximado, só o nome), pergunta o valor, se ele faltar; senão, a data.
 - **Medido:**
   - **25 pedidos** dos 7.800 (e 1 dos 150, o PED-0602) têm o nome perto de dois fornecedores; em nenhum o vizinho tem um pagamento que caiba no pedido. Nenhum empate.
