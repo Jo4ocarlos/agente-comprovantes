@@ -102,6 +102,8 @@ As fontes divergem. A página do case pede `Id_pedido`, `Protocolo` e `Arquivo` 
 
 **Por que a coluna se chama `motivo`:** a própria página manda seguir o padrão do CSV de treino, e o treino chama a justificativa de `motivo`. A coluna `motivo` é a justificativa que a página pede (está escrito também no README).
 
+**Texto do motivo (12/12):** "no período" virou "no mês", como no gabarito (1.004 linhas), e o motivo do dado ilegível perdeu o " (D18)" (59 linhas); nenhuma ação mudou.
+
 **Protocolo e arquivo** (revisão de 11/12, conferida no treino):
 - **Pagamento identificado** (ao enviar e ao escalar por permissão): o protocolo e o arquivo da via mais recente.
 - **Vários pagamentos possíveis:** os protocolos candidatos, no formato do treino: em ordem crescente, separados por " | ", no máximo 6 e depois "...". O arquivo fica vazio.

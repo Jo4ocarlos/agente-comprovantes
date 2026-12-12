@@ -63,7 +63,7 @@ function decidirPelaRegra(pedido: Pedido, extraido: PedidoExtraido, cadastro: Ca
     return { ...base, solicitante, acao: "escalar", motivo: "Nenhum comprovante correspondente nos arquivos; escalar para o financeiro." };
   }
   if (certos.length === 0) {
-    return { ...base, solicitante, acao: "escalar", motivo: "Comprovante com dado ilegível (data, valor ou fornecedor); o financeiro confere à mão (D18)." };
+    return { ...base, solicitante, acao: "escalar", motivo: "Comprovante com dado ilegível (data, valor ou fornecedor); o financeiro confere à mão." };
   }
   if (certos.length + incertos.length > 1) {
     // D9: a coluna protocolo lista os candidatos legíveis, como no treino. Com menos de dois legíveis,
@@ -81,7 +81,7 @@ function decidirPelaRegra(pedido: Pedido, extraido: PedidoExtraido, cadastro: Ca
     if (deNomeAmbiguo([...certos, ...incertos], extraido)) return { ...base, solicitante, candidatos, ...PERGUNTA_DO_NOME };
     const motivo = soFornecedor
       ? "Pedido só cita o fornecedor, que tem vários pagamentos; perguntar data ou valor."
-      : "Dois pagamentos diferentes do mesmo fornecedor no período; perguntar data ou valor.";
+      : "Dois pagamentos diferentes do mesmo fornecedor no mês; perguntar data ou valor.";
     const pergunta = soFornecedor ? "a data e o valor do pagamento" : extraido.valor === null ? "o valor do pagamento" : "a data do pagamento";
     return { ...base, solicitante, candidatos, acao: "pedir_informacao", motivo, pergunta };
   }

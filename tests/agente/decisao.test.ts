@@ -76,7 +76,8 @@ describe("Busca: nenhum, um ou vários pagamentos (regras 3, 5 e 6, D11)", () =>
       comprovante({ protocolo: "PAG2026000002", data: "2026-03-20" }),
     ]);
     assert.equal(d.acao, "pedir_informacao");
-    assert.match(d.motivo, /Dois pagamentos diferentes/);
+    // D9 (12/12): o texto do motivo é o do gabarito, com "no mês".
+    assert.equal(d.motivo, "Dois pagamentos diferentes do mesmo fornecedor no mês; perguntar data ou valor.");
   });
 
   test("B3: pedido que só cita o fornecedor, que tem vários pagamentos: pergunta (regra 6)", () => {
@@ -174,7 +175,8 @@ describe("Campo ilegível na busca (D18, variante B aprovada em 11/12)", () => {
   test("I2: só sobrou o pagamento com o valor ilegível: escala", () => {
     const d = decidirPedido(PEDIDO_COM_VALOR, ANA_MARKETING, [comprovante({ valor: null })]);
     assert.equal(d.acao, "escalar");
-    assert.match(d.motivo, /ilegível/);
+    // D9 (12/12): sem o código interno da decisão no texto, no estilo dos motivos do treino.
+    assert.equal(d.motivo, "Comprovante com dado ilegível (data, valor ou fornecedor); o financeiro confere à mão.");
   });
   test("I3: o campo ilegível não é usado pelo pedido: o pagamento é certo e envia", () => {
     const d = decidirPedido(PEDIDO_COM_VALOR, ANA_MARKETING, [comprovante({ data: null })]);

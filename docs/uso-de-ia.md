@@ -50,7 +50,7 @@ Trechos reais, com a grafia corrigida.
 
 **Rejeitei:** construir a tela de pedidos agora, por causa do prazo; fica como proposta para produção (D8). O envio por WhatsApp foi descartado de vez.
 
-**Revisei à mão (12/12):** pesquisei 5 decisões dos 150 de desenvolvimento, uma de cada tipo, do pedido ao arquivo bruto e ao cadastro: PED-0673 (duas vias), PED-5084 (folha), PED-0592 (vários pagamentos), PED-0590 (envio simples) e PED-1120 (área). Em 3, achei o registro sozinho. Em 2, não achei: a IA localizou o registro, e eu abri o arquivo e conferi as áreas no cadastro. Nos 5, a minha decisão, a do agente e a do gabarito bateram. Achar à mão foi a parte difícil: no PED-0592, os pagamentos de março estavam num arquivo chamado "02-2026", numa aba "Fev-26". A diferença encontrada foi de texto: o motivo do PED-0592 diz "período", e o gabarito diz "mês". A mesma frase aparece em 19 dos 150 e em 1.004 dos 7.800.
+**Revisei à mão (12/12):** pesquisei 5 decisões dos 150 de desenvolvimento, uma de cada tipo, do pedido ao arquivo bruto e ao cadastro: PED-0673 (duas vias), PED-5084 (folha), PED-0592 (vários pagamentos), PED-0590 (envio simples) e PED-1120 (área). Em 3, achei o registro sozinho. Em 2, não achei: a IA localizou o registro, e eu abri o arquivo e conferi as áreas no cadastro. Nos 5, a minha decisão, a do agente e a do gabarito bateram. Achar à mão foi a parte difícil: no PED-0592, os pagamentos de março estavam num arquivo chamado "02-2026", numa aba "Fev-26". A diferença encontrada foi de texto: o motivo do PED-0592 diz "período", e o gabarito diz "mês". A mesma frase aparece em 19 dos 150 e em 1.004 dos 7.800. Depois, troquei 'período' por 'mês' (D9).
 
 ## 10/12/2026: decisões de busca, dados e custo
 
