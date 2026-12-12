@@ -17,13 +17,16 @@ npm test
 
 A base de dados não está neste repositório. Coloque o conteúdo de `base_candidato.zip` em `dados/` antes de rodar.
 
-Para usar a IA, copie `.env.example` para `.env` e preencha as chaves, os modelos e os preços. Sem o `.env`, rode com `--sem-ia`: as decisões são as mesmas, e as respostas saem do texto-modelo.
-
-Com a base em `dados/`:
+Com a base em `dados/`, comece sem IA. Não precisa de chave nem de `.env`:
 
 ```
-npm run rodar                # decide os 8.000 pedidos, com IA; grava resultados/predicoes.csv (os 7.800 avaliados)
-npm run rodar -- --sem-ia    # o mesmo, só com regras e texto-modelo, sem chamar nenhum modelo
+npm run rodar -- --sem-ia    # decide os 8.000 pedidos só com regras e texto-modelo; grava resultados/predicoes.csv (os 7.800 avaliados)
+```
+
+Sem IA, as respostas saem do texto-modelo e os 4 pedidos que a regra não lê escalam; as outras decisões são as mesmas. Para usar a IA, copie `.env.example` para `.env` e preencha as chaves, os modelos e os preços. Depois:
+
+```
+npm run rodar                # o mesmo, com IA: a IA lê os pedidos que a regra não cobre e redige as respostas
 npm run medir                # compara com o gabarito nos 150 de desenvolvimento: acerto, linha inteira e a lista de erros
 npm run medir -- --medicao   # os 50 de medição, só com números (usar só no fim)
 npm run contar               # contagens de qualidade dos comprovantes
@@ -38,7 +41,7 @@ npm run contar               # contagens de qualidade dos comprovantes
 | Agente | `src/agente/`: extração, busca, política, decisão, resposta e as regras da IA (`ia.ts`), em funções puras. `src/agente/ia/`: o cliente dos modelos e a cascata. |
 | Linha de comando | `src/comandos/`: `rodar.ts` (o lote), `medir.ts`, `contar-base.ts` e `separar-treino.ts`. Os tipos comuns ficam em `src/tipos.ts`. |
 | Testes | `tests/`, com a mesma estrutura de `src/`. `npm test`; nenhum teste lê a base nem chama um modelo. |
-| Resultados | `resultados/predicoes.csv` (os 7.800 avaliados, com as colunas do treino: `id_pedido,acao,protocolo,arquivo,motivo,resposta_rascunho`; D9), `resultados/predicoes-treino.csv` (os 200 do treino, para medir) e `resultados/registro-ia.csv` (cada chamada de IA, com tokens e custo). |
+| Resultados | `resultados/predicoes.csv` (os 7.800 avaliados, com as colunas do treino: `id_pedido,acao,protocolo,arquivo,motivo,resposta_rascunho`; a coluna `motivo` é a justificativa que a página pede, com o nome do CSV de treino, que a página manda seguir; D9), `resultados/predicoes-treino.csv` (os 200 do treino, para medir) e `resultados/registro-ia.csv` (cada chamada de IA, com tokens e custo). |
 | Decisões, qualidade de dados, uso de IA e custo | `docs/` |
 
 ## O que foi implementado

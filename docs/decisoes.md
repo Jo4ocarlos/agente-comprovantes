@@ -107,6 +107,8 @@ Cabeçalho: `id_pedido,acao,protocolo,arquivo,motivo,resposta_rascunho`.
 
 As fontes divergem. A página do case pede `Id_pedido`, `Protocolo` e `Arquivo` com maiúscula, "conforme o padrão do CSV de treino", e chama a explicação de justificativa. O README da base e o `respostas_treino.csv` usam tudo em minúsculas, e o treino chama a explicação de `motivo`. Sigo o arquivo de treino: os mesmos nomes, em minúsculas e na mesma ordem, com o rascunho no fim. Assim, a leitura por posição bate com a ordem da página, e a leitura por nome bate com o treino.
 
+**Por que a coluna se chama `motivo`:** a própria página manda seguir o padrão do CSV de treino, e o treino chama a justificativa de `motivo`. A coluna `motivo` é a justificativa que a página pede (está escrito também no README).
+
 **Protocolo e arquivo** (revisão de 11/12, conferida no treino):
 - **Pagamento identificado** (ao enviar e ao escalar por permissão): o protocolo e o arquivo da via mais recente.
 - **Vários pagamentos possíveis:** os protocolos candidatos, no formato do treino: em ordem crescente, separados por " | ", no máximo 6 e depois "...". O arquivo fica vazio.
@@ -213,7 +215,12 @@ O escalonamento diz ao financeiro o que aconteceu e de onde veio o problema: que
 
 **Descartado:** tratar o código inexistente como ausente e usar o padrão do fornecedor. O código escrito pode estar certo e o cadastro desatualizado; o padrão do fornecedor seria um palpite.
 
-**A conferir:** nenhum pedido do treino cai num desses pagamentos dos XML, e os motivos de `escalar` do treino não incluem "dado inconsistente". Quando os leitores estiverem prontos, contar quantos pedidos dos 8 mil caem neles. Se forem muitos, rever.
+**Conferido em 12/12 (7.950 pedidos, sem os 50 de medição):** em 478 pedidos (468 dos 7.800 e 10 dos 150), um dos pagamentos possíveis tem centro de custo inexistente. Nenhum sai pelo motivo desta decisão ("dado inconsistente"), porque em nenhum esse pagamento é o único que sobra:
+- **395 perguntam**, porque o pedido só cita o fornecedor, que tem vários pagamentos. Nos 150, são 10, e o gabarito também pergunta.
+- **82 perguntam**, porque há dois ou mais pagamentos possíveis no período e algum deles é da área de quem pediu (D24).
+- **1 escala por dado ilegível**, o PED-0821: o único pagamento possível (CC-PRD-93) está sem data e escala antes de a permissão ser conferida (D18). O encaminhamento é o mesmo, ao financeiro.
+
+Nenhum fornecedor do cadastro tem um padrão inexistente. Se a pessoa responder a pergunta e o pagamento for o de código inexistente, o pedido novo escala por esta decisão. Não é preciso rever.
 
 ## D16. Testes com o executor do próprio Node; TypeScript sem etapa de build
 

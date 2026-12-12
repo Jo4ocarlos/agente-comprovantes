@@ -33,7 +33,7 @@ Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
 1. **Execução final (fora do pico):** `npm run rodar` com IA nos 8.000. Saldo antes: US$ 9,77. Anotar o saldo depois e conferir com a soma do `registro-ia.csv`.
 2. Medir uma vez nos 50 (`npm run medir -- --medicao`) e registrar o resultado.
 3. Commitar o `predicoes.csv` final e o `registro-ia.csv`, se o João aprovar.
-4. Contar os pedidos que caem em centro de custo inexistente (D15, "A conferir").
+4. ~~Contar os pedidos que caem em centro de custo inexistente (D15, "A conferir").~~ Feito em 12/12: 478 pedidos têm um pagamento assim entre os possíveis, e nenhum sai pelo motivo da D15 (ver D15).
 5. Conferir o histórico do repositório (sem base, sem chaves, sem `.cache/`) e torná-lo público antes do prazo.
 
 ## Em aberto
