@@ -290,6 +290,17 @@ Junto veio uma correção: num pedido que cita o protocolo, um pagamento sem pro
 
 **Medido em 11/12:** nos 150, 150 certos e nenhum envio indevido (antes, 136). Como as regras foram ajustadas nesses casos, a estimativa honesta é a medição nos 50 (D14).
 
+**Os 59 escalados por "comprovante com dado ilegível" (medido em 12/12, sem os 50 de medição).** Nenhum pedido dos 150 passa por esse caminho, por isso ele foi medido à parte.
+- **São todos do mesmo tipo:** o pedido cita o fornecedor e um pagamento "que saiu ontem" (uma data de novembro), sem valor nem protocolo, e o fornecedor tem pagamentos com a data em branco.
+- **O pagamento pedido não está na base**, que vai só até 31/10/2026. Pelo protocolo, que cresce com a data (`qualidade-dados.md`), os pagamentos sem data desses 59 são de janeiro a outubro. Outros 40 pedidos com a mesma frase, de fornecedores sem pagamento sem data, já escalam por "nenhum comprovante". No treino, o PED-0003 (dos 150) tem o mesmo padrão, e o gabarito escala por "nenhum comprovante", com protocolo e arquivo vazios.
+- **A linha já bate com o gabarito provável:** `escalar`, com protocolo e arquivo vazios. Só o texto do motivo é outro.
+
+**Descartado:** perguntar o valor nesses 59, pelo princípio "o campo em branco nunca é a ligação" (prova forte num campo legível envia; prova fraca pergunta por um campo que o pagamento tem). Medido: 0 envios, 58 perguntas e 1 escalado por permissão (centro de custo inexistente). Trocaria 58 linhas provavelmente certas por erradas, e a pessoa responderia com o valor de um pagamento de novembro, que também não está na base. A proposta também deixava a data completa sem classificar, entre prova forte e fraca. Fora desses 59, nada mudaria.
+
+**Ficam para depois do prazo:**
+- uma regra que só troca o motivo ("data pedida depois da última data da base: o pagamento sem data não conta"), que precisa de um parâmetro novo e de testes;
+- estimar a data pelo protocolo, que é mais geral (talvez resolva os 3 casos dos 150 que não batem), mas é uma inferência nova a defender.
+
 ## D19. Leitores dos comprovantes sem dependência nova
 
 Um leitor por layout, todos entregando o mesmo `Comprovante` (D13), escritos com o que o Node já tem.
