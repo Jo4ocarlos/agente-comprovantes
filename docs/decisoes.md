@@ -6,37 +6,30 @@ Cada decisão traz o porquê, a alternativa descartada e onde entra o humano.
 
 Regra no código para o que precisa ser exato, IA só onde o código não resolve, humano com a palavra final e tudo registrado.
 
-## Resumo
+## As decisões em uma página
 
-| | Decisão | Em uma linha |
-|---|---|---|
-| D1 | Quem decide é o código | A IA lê e redige; busca, permissão e ação são regra. |
-| D2 | Regra primeiro, IA nas exceções | A regra lê 7.996 dos 8.000 pedidos; os 4 que sobram vão para a IA. |
-| D3 | Permissão pela identidade do canal | A área vem do cadastro (e-mail, id do Slack), nunca do texto; área vazia nunca permite. |
-| D4 | A IA não vê a base | O modelo recebe o texto do pedido mascarado ou campos já mascarados. |
-| D5 | A IA não decide perguntar | Faltou dado, o código pergunta; a IA só redige. |
-| D6 | Humano no circuito | Escalar vai ao financeiro; em produção, um humano aprova os envios no começo. |
-| D7 | Node com TypeScript | O mesmo ecossistema serve ao lote de hoje e à evolução em produção. |
-| D8 | Sem tela até a entrega | O fluxo de produção vai para a apresentação. |
-| D9 | Colunas do `predicoes.csv` iguais às do treino | `id_pedido,acao,protocolo,arquivo,motivo,resposta_rascunho`; vários candidatos saem listados com " \| ". |
-| D10 | Cascata de modelos | DeepSeek, depois Groq (só extração), depois texto-modelo; falha da IA escala, nunca envia; teto com reserva do pior caso. |
-| D11 | Normalizar, filtrar e contar | Nenhum pagamento escala, um envia (com permissão), vários pergunta (se algum for da área). |
-| D12 | Datas | Barra é dia/mês; sem ano, só antes da data do pedido; "ontem" pela data do pedido. |
-| D13 | Um leitor por layout | Seis formatos, uma saída só. |
-| D14 | Treino 150/50 | 150 para ajustar, 50 só para medir no fim. |
-| D15 | Centro de custo | Ausente usa o padrão do fornecedor; inexistente escala. |
-| D16 | Testes com o próprio Node | `node:test` e TypeScript 6, só duas dependências de desenvolvimento. |
-| D17 | Uma forma por campo | Na dúvida, `null`, nunca palpite. |
-| D18 | Campo ilegível | Continua candidato e impede o envio, salvo prova forte (valor exato ou protocolo). |
-| D19 | Leitores sem dependência | Zip e xlsx com o Node; conta mascarada já no leitor. |
-| D20 | Separação do treino | Por tipo de motivo, com hash do id: sempre a mesma. |
-| D21 | Extração e busca por regra | Nome inteiro, "folha", até 2 letras de diferença, ou começo com 5+ letras; começo ambíguo pergunta. Nome aproximado: vizinho a menos de 2 letras pergunta; só envia com campo exato ou dia e mês com o valor. |
-| D22 | O que entra e sai da IA | Texto mascarado entra; saída validada; só o envio leva dados do pagamento ao modelo. |
-| D23 | O `predicoes.csv` tem os 7.800 | Os 200 do treino vão para um arquivo à parte, usado só para medir. |
-| D24 | Permissão antes da pergunta | Vários candidatos e nenhum da área de quem pediu: escala, sem perguntar. |
-| D25 | Pastas com os nomes da página | `src/tratamento/`, `src/agente/`, `src/comandos/`; mesma regra de dependências, saída idêntica. |
+**1. Quem decide é o código, não a IA.** Achar o pagamento, conferir a permissão e escolher entre enviar, perguntar e escalar são regras. A IA faz só duas coisas: lê os 4 pedidos que as regras não entendem e escreve o texto da resposta. Regra não erra conta e não custa nada; um modelo pode inventar. *Descartado: a IA decidir a ação.* (D1, D2, D5)
 
-Os detalhes, o porquê e o que foi descartado estão abaixo.
+**2. A permissão vem do cadastro, nunca do texto do pedido.** A área de quem pede sai do e-mail ou do usuário do Slack. Folha só vai para RH e Finanças; o resto, só para a área dona do centro de custo do pagamento. Se a área viesse do texto, bastaria escrever "sou do RH". *Descartado: perguntar a área à pessoa.* (D3)
+
+**3. Na dúvida, não envia.**
+- Nenhum pagamento encontrado: escala.
+- Um pagamento: envia, se a pessoa pode ver.
+- Vários: pergunta a data ou o valor, mas só se algum for da área dela. Senão, escala, para a pergunta não revelar que o pagamento existe.
+
+Campo ilegível nunca vira palpite. (D11, D17, D18, D24)
+
+**4. A IA não vê dado bancário.** O modelo recebe o pedido com os números mascarados, e a conta só aparece com os 4 últimos dígitos, também no `predicoes.csv`. (D4, D22)
+
+**5. Cascata de modelos, com teto de gasto.** A IA tem três degraus: o DeepSeek, barato, para ler e redigir; se ele falhar, o Groq, só para ler o pedido; se também falhar, um texto pronto. Antes de cada chamada, o agente reserva o máximo que ela pode custar e só chama se couber no teto de US$ 2. Toda chamada fica registrada com tokens e custo. Um provedor fora do ar não para o lote, e falha da IA nunca vira envio: na leitura, o pedido escala; no rascunho, entra o texto pronto. *Descartado: um modelo grande para tudo, que custaria mais sem ganho nas tarefas simples.* (D10)
+
+**6. Ler tudo e não confiar no nome do arquivo.** Os 175 arquivos, em seis formatos, viram uma lista só de pagamentos, com data, valor e nome no mesmo formato. O mês vem da data de cada linha: em 8,8% das linhas de planilha, a aba diz outro mês. (D12, D13)
+
+**7. Medir sem se enganar.** O treino foi dividido em 150 pedidos para ajustar as regras e 50 para medir uma vez só, no fim. (D14, D20)
+
+**8. O humano fica com o que é dele.** Os escalados vão ao financeiro com o motivo. Em produção, uma pessoa aprova os envios no começo, até se conhecer a taxa de erro. (D6, D8)
+
+As decisões menores, como linguagem, testes e formato das colunas, e o detalhe de cada uma estão abaixo, de D1 a D24.
 
 ## D1. A IA entra só nas pontas; quem decide é o código
 
@@ -419,26 +412,6 @@ Com vários pagamentos possíveis, o agente confere a permissão de cada um ante
 **Por quê:** a pergunta também revela informação. As regras 1 e 2 valem para o que o agente diz, não só para o anexo.
 
 **Descartado:** perguntar primeiro e conferir a permissão só depois da resposta (a versão até 11/12).
-
-## D25. As pastas têm os nomes que a página do case pede
-
-A página pede "diretórios separados para dados de entrada, código de tratamento, agente, testes e resultados". As pastas eram `dominio`, `infra` e `entrada-saida`, ligadas aos nomes da página por uma tabela no README. Quem procurasse uma pasta `agente` ou `tratamento`, pessoa ou ferramenta, não acharia.
-
-| Pasta | O que tem | Antes |
-|---|---|---|
-| `dados/` | a base, fora do git | igual |
-| `src/tratamento/` | `arquivos/`, `leitores/` e `normalizacao/` | `infra/arquivos`, `infra/leitores`, `infra/csv.ts`, `dominio/normalizacao` |
-| `src/agente/` | extração, busca, política, decisão, resposta e as regras da IA; `ia/` com o cliente dos modelos | `dominio/*.ts`, `infra/ia` |
-| `src/comandos/` | a linha de comando (`rodar`, `medir`, `contar-base`, `separar-treino`) | `entrada-saida` |
-| `src/tipos.ts` | os tipos comuns ao tratamento e ao agente | `dominio/tipos.ts` |
-| `tests/` | a mesma estrutura de `src/` | igual |
-| `resultados/` | `predicoes.csv` e os registros | igual |
-
-**A regra das dependências continua a mesma:** a decisão e a normalização são funções puras e não importam os leitores, o cliente da IA, a linha de comando nem `node:`. Conferido por busca nos imports.
-
-**Como foi provado que nada mudou (12/12):** só arquivos movidos (`git mv`, o histórico de cada um continua ligado) e caminhos de import; nenhuma lógica. Antes e depois: `npm test` com os 294 testes e a conferência de tipos, e `npm run rodar -- --sem-ia` com o `predicoes.csv` e o `predicoes-treino.csv` idênticos byte a byte (mesmo SHA-256).
-
-**Descartado:** manter as pastas antigas com a tabela no README. A tabela só ajuda quem lê o README.
 
 ## Fora de escopo
 

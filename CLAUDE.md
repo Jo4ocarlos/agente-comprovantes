@@ -60,7 +60,7 @@ README; organização de pastas; decisões de arquitetura; testes automatizados 
   - As perguntas vêm juntas, no fim do passo, cada uma com a sua recomendação. Não interrompa o trabalho para perguntar.
 - O simples primeiro: sem banco, fila, servidor ou framework que o problema não pede. É um processamento em lote: lê arquivos, decide e grava um CSV.
 
-### Arquitetura (pastas com os nomes da página do case, D25)
+### Arquitetura (pastas com os nomes da página do case)
 - **`src/comandos/`:** a linha de comando que roda o lote e grava `resultados/predicoes.csv`. Sem regra de negócio.
 - **`src/tratamento/`:** `arquivos/` e `leitores/` (um leitor por layout, todos com a mesma saída, D13) e `normalizacao/` (uma função pura por campo).
 - **`src/agente/`:** extração, busca (D11), política, decisão, resposta e as regras da IA. Funções puras: não leem arquivo, não chamam a IA, não dependem de relógio nem de variável de ambiente (a data de referência entra como parâmetro).

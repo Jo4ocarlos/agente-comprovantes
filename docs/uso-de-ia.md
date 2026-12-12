@@ -189,7 +189,7 @@ Pedi também:
 
 **Ideia minha:** a página pede diretórios separados para dados, tratamento, agente, testes e resultados, e as pastas se chamavam `dominio`, `infra` e `entrada-saida`. A IA recomendou não mexer a um dia do prazo e deixar só a tabela do README. Rejeitei: quem procurar uma pasta `agente`, pessoa ou ferramenta, não acharia. Pedi a mudança sem quebrar nada.
 
-**O que a IA fez:** apresentou o plano antes (D25), moveu os arquivos com `git mv` e ajustou os imports por script. Provou que nada mudou: os 294 testes e a conferência de tipos passando, o `predicoes.csv` e o `predicoes-treino.csv` idênticos byte a byte (SHA-256) antes e depois, e nenhum import da decisão para os leitores ou para o cliente da IA.
+**O que a IA fez:** apresentou o plano antes, moveu os arquivos com `git mv` e ajustou os imports por script. Provou que nada mudou: os 294 testes e a conferência de tipos passando, o `predicoes.csv` e o `predicoes-treino.csv` idênticos byte a byte (SHA-256) antes e depois, e nenhum import da decisão para os leitores ou para o cliente da IA.
 
 ## 12/12/2026: os 59 escalados por dado ilegível
 

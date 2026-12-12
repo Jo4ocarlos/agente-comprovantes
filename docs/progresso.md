@@ -2,7 +2,7 @@
 
 Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
 
-## 12/12/2026: pastas reorganizadas (D25)
+## 12/12/2026: pastas reorganizadas
 
 `src/tratamento/`, `src/agente/` e `src/comandos/`, com os nomes da página do case. Só arquivos movidos e imports: 294 testes e tipos passando, e o `predicoes.csv` sem IA idêntico byte a byte. O resto do progresso abaixo continua valendo; os caminhos citados nos registros antigos são os de antes.
 
