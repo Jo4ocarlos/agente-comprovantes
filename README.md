@@ -49,13 +49,30 @@ npm run contar               # contagens de qualidade dos comprovantes
 - **Leitores** dos 6 layouts de comprovante (XML v1 e v2, TXT com `;`, com `|` e de largura fixa, Excel), do cadastro e dos 3 canais de pedido. Todos têm a mesma saída, e nenhum usa dependência nova.
 - **Normalização e decisão em funções puras** (não leem arquivo nem chamam a IA): normalização, extração por regra, busca, política e decisão, e o texto-modelo da resposta.
 - **IA nas pontas (D10, D22):** o DeepSeek lê os pedidos que a regra não cobre e redige as respostas. O Groq é o reserva da leitura, e o texto-modelo é o último degrau. A IA nunca decide a ação nem a permissão, e falha dela escala, nunca envia.
-- **Medição** nos 150 pedidos de desenvolvimento: 150 certos (a ação e, ao enviar, também o protocolo e o arquivo) e nenhum envio indevido. A linha inteira, com os protocolos candidatos das perguntas, bate em 147. Os 3 restantes têm um candidato sem protocolo ou sem data legível; conferido nos arquivos brutos, o campo está em branco no original (D9, `qualidade-dados.md`). Os 50 de medição ficam para o fim.
+- **Medição** sobre o resultado final com IA, nos 150 de desenvolvimento e nos 50 de medição, separados (ver "Resultado" abaixo). Nenhum envio indevido nos dois.
 - **Permissão antes da pergunta (D24):** com vários pagamentos possíveis e nenhum da área de quem pediu, o agente escala sem perguntar; a pergunta nunca diz quantos pagamentos há.
 - **Nome com erro de grafia (D21):** até 2 letras de diferença. Se outro fornecedor estiver a menos de 2 letras além do mais próximo, só um pagamento do mais próximo pode ser enviado; senão, o agente pergunta o nome completo. Com nome aproximado, só envia com um campo exato ou com dia e mês junto com o valor.
 
-## Resultado nos 7.800
+## Resultado
 
-Distribuição das ações na rodada sem IA de 11/12, comparada com o gabarito dos 150 de desenvolvimento. A execução final com IA só pode mudar a ação dos 4 pedidos que vão para a extração.
+Execução final com IA, em 12/12/2026, nos 8.000 pedidos: 8.004 chamadas ao modelo, nenhuma falha, US$ 0,56 (`docs/custo.md`). Os 4 pedidos que a IA leu continuaram escalando ("Faro" não está no cadastro), então nenhuma ação mudou em relação à rodada sem IA.
+
+### Medição contra o gabarito
+
+Os 150 de desenvolvimento e os 50 de medição são medidos separados. As regras foram ajustadas olhando os 150. Os 50 ficaram fechados até o fim (D14) e foram medidos uma vez só, sobre o resultado final; nada foi ajustado depois.
+
+| | 150 de desenvolvimento | 50 de medição |
+|---|---|---|
+| Acerto (a ação e, ao enviar, também o protocolo e o arquivo) | 150 (100%) | 50 (100%) |
+| Linha inteira (ação, protocolo e arquivo, em todas as ações) | 147 (98%) | 48 (96%) |
+| Envios indevidos | 0 | 0 |
+| Motivo idêntico ao do gabarito | 150 | 50 |
+
+As linhas que não batem (3 nos 150 e 2 nos 50) são perguntas com a ação certa, em que a lista de candidatos do gabarito tem um pagamento a mais. Esse pagamento está, no arquivo original, sem protocolo ou com a data em branco ou ilegível; o agente lista só os candidatos que consegue ler (D9, `docs/qualidade-dados.md`).
+
+### Distribuição das ações nos 7.800
+
+Comparada com o gabarito dos 150 de desenvolvimento.
 
 | Ação | 7.800 avaliados | % | 150 do treino (gabarito) | % |
 |---|---|---|---|---|

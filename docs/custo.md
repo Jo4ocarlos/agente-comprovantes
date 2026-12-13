@@ -33,6 +33,18 @@ Rodadas de 11/12/2026, sexta-feira, por volta das 15h UTC (fora do pico):
 
 **Saldo antes da execução final:** US$ 9,77, anotado pelo João em 11/12, por volta das 14h45 (Brasília).
 
+### Execução final (12/12/2026, fora do pico)
+
+| Tarefa | Chamadas | Entrada sem cache / em cache | Saída | Custo no registro |
+|---|---|---|---|---|
+| Extração (DeepSeek) | 4 | 856 / 512 tokens | 123 tokens | US$ 0,000204 |
+| Rascunho (DeepSeek) | 8.000 | 1.868.444 / 1.022.976 tokens | 463.561 tokens | US$ 0,561440 |
+| **Total** | **8.004** | | | **US$ 0,561644** |
+
+- **Custo real: US$ 0,56**, pela soma da coluna `custo_usd` do `registro-ia.csv`. Todas as 8.004 chamadas foram fora do pico, nenhuma falhou e nenhuma veio do cache por pedido. O Groq e o texto-modelo não foram usados. A rodada levou cerca de 14 minutos.
+- **Conferido no painel do DeepSeek:** o saldo foi de US$ 9,77 para US$ 9,21, os mesmos US$ 0,56 do registro.
+- **Contra a projeção:** a projeção fora do pico era de US$ 0,56 e cerca de 20 minutos.
+
 ## Projeção para a execução final (8.000 pedidos)
 
 - **Por pedido:** um rascunho custa em média US$ 0,00007 fora do pico (rodada de 20). A extração pela IA só acontece em 4 pedidos: é desprezível.

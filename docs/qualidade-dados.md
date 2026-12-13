@@ -150,6 +150,15 @@ Os leitores leram 149.849 comprovantes: 49.990 do XML, 49.851 do TXT e 50.008 do
 
   Não há defeito no agrupamento das vias. O gabarito conhece esses protocolos porque foi gerado antes de a base receber os defeitos. **Como o agente trata:** lista só os candidatos que consegue ler. Os 3 casos continuam fora da linha inteira.
 
+  **Mais 2 nos 50 de medição** (conferidos em 12/12, depois da medição única; nada foi mudado por causa deles):
+
+  | Pedido | Protocolo do gabarito | O registro, no arquivo bruto | O que o agente lista |
+  |---|---|---|---|
+  | PED-2555 | PAG-2026-039032 | `pagamentos_mar_27.xml`, linha 643: a data está escrita `23/03/62`, ano fora da janela (D17), e vira `null`. | os 2 de data legível |
+  | PED-6330 | PAG-2026-134454 | `pagamentos_046.txt` (largura fixa), linha 309: a coluna do protocolo está em branco; o fornecedor, a data (05/10/2026) e o centro de custo estão legíveis. | os 3 de protocolo legível |
+
+  Os dígitos `134454` não aparecem como protocolo em nenhum arquivo: só dentro de um código de barras de uma planilha, sem relação com o pagamento.
+
   **O nome da aba não serve de data.** Nas planilhas, a aba tem o mês no nome ("Abr-26"), e a do PED-6136 diria abril. Mas, nos 49.235 registros de planilha com data legível, o mês da aba é diferente do mês da data em 4.325 (8,8%); por exemplo, a aba `Abr-26'` do mesmo arquivo tem pagamentos de 01/05/2026. O agente não usa o nome da aba como data (D18).
 
 ## Cadastros

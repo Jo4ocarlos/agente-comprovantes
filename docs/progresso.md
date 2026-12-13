@@ -2,6 +2,14 @@
 
 Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
 
+## 12/12/2026 (noite): execução final e medições
+
+- **Execução final com IA** (`npm run rodar`), fora do pico: 8.004 chamadas ao DeepSeek (4 extrações e 8.000 rascunhos), nenhuma falha, cerca de 14 minutos, US$ 0,56 pelo `registro-ia.csv`. Saldo de US$ 9,77 para US$ 9,21, conferido no painel (`custo.md`).
+- **Ações:** nenhuma mudou em relação à rodada sem IA. Os 4 pedidos lidos pela IA continuaram escalando; só o motivo deles mudou.
+- **Privacidade conferida:** o `registro-ia.csv` não tem texto de pedido nem dado bancário, e nenhum rascunho traz conta com mais de 4 dígitos.
+- **Medição nos 150:** acerto 150 de 150, linha inteira 147, nenhum envio indevido, motivo idêntico em 150.
+- **Medição nos 50, uma vez só, sem ajuste depois:** acerto 50 de 50, linha inteira 48, nenhum envio indevido, motivo idêntico em 50. Os 2 que não batem são perguntas com a lista de candidatos menor que a do gabarito: um candidato com a data ilegível (PED-2555) e um sem protocolo (PED-6330) no arquivo original.
+
 ## 12/12/2026: pastas reorganizadas
 
 `src/tratamento/`, `src/agente/` e `src/comandos/`, com os nomes da página do case. Só arquivos movidos e imports: 294 testes e tipos passando, e o `predicoes.csv` sem IA idêntico byte a byte. O resto do progresso abaixo continua valendo; os caminhos citados nos registros antigos são os de antes.
@@ -30,9 +38,9 @@ Prazo: domingo, 13/12/2026, às 14h. Banca: segunda, 14/12, às 16h30.
 
 ## Próximos passos
 
-1. **Execução final (fora do pico):** `npm run rodar` com IA nos 8.000. Saldo antes: US$ 9,77. Anotar o saldo depois e conferir com a soma do `registro-ia.csv`.
-2. Medir uma vez nos 50 (`npm run medir -- --medicao`) e registrar o resultado.
-3. Commitar o `predicoes.csv` final e o `registro-ia.csv`, se o João aprovar.
+1. ~~**Execução final (fora do pico):** `npm run rodar` com IA nos 8.000.~~ Feita em 12/12: US$ 0,56, saldo de US$ 9,77 para US$ 9,21.
+2. ~~Medir uma vez nos 50 (`npm run medir -- --medicao`) e registrar o resultado.~~ Feito: 50 de 50, linha inteira 48.
+3. Commitar o `predicoes.csv` final, o `registro-ia.csv` e o `predicoes-treino.csv`, se o João aprovar.
 4. ~~Contar os pedidos que caem em centro de custo inexistente (D15, "A conferir").~~ Feito em 12/12: 478 pedidos têm um pagamento assim entre os possíveis, e nenhum sai pelo motivo da D15 (ver D15).
 5. Conferir o histórico do repositório (sem base, sem chaves, sem `.cache/`) e torná-lo público antes do prazo.
 
